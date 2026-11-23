@@ -16,6 +16,9 @@ debug_log.txt
 # 迁移备份目录（本地历史快照，不入库）
 迁移备份/
 
+# 就地仪表的本机部署产物，由安装脚本同步
+/SteelSectionProbe/net48/
+
 # 误生成的注册表导出目录（脚本在仓库根目录执行产生，不入库）
 Directory/
 HKEY_CLASSES_ROOT/
