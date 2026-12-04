@@ -16,7 +16,9 @@ if (-not (Test-Path -LiteralPath $venvPython)) {
 if ($LASTEXITCODE -ne 0) { throw 'pip install pyinstaller failed' }
 Push-Location $root
 try {
+    $icon = Join-Path $root 'schema_patcher\icon.ico'
     & $venvPython -m PyInstaller --noconfirm --clean --onefile --windowed --name SchemaPatcher `
+        --icon $icon --add-data "$icon`:schema_patcher" `
         --distpath (Join-Path $root 'dist') --workpath (Join-Path $root 'build') --specpath (Join-Path $root 'build') `
         (Join-Path $root 'SchemaPatcher.py')
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }

@@ -5,6 +5,7 @@ from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from ui.theme import tokens
+from schema_patcher.features import WORKSET_AUTOLOAD
 
 
 class _PathInput(QWidget):
@@ -13,12 +14,13 @@ class _PathInput(QWidget):
     def __init__(self, title, dialog_title, parent=None):
         super().__init__(parent)
         self._dialog_title = dialog_title
+        self.cfg_mode = False
         self.edit = fq.LineEdit()
         self.edit.setClearButtonEnabled(True)
         self.edit.setAccessibleName(title)
         self.edit.editingFinished.connect(lambda: self.changed.emit(self.edit.text()))
-        field = fq.Field(labelText=title)
-        field.setEditor(self.edit)
+        self.field = fq.Field(labelText=title)
+        self.field.setEditor(self.edit)
         self.browse = fq.Button()
         self.browse.setIconGlyph(fq.Icons.Folder)
         self.browse.setFluentLayout(fq.Button.ButtonLayout.IconOnly)
@@ -29,7 +31,7 @@ class _PathInput(QWidget):
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(tokens.RELATED_GAP)
-        row.addWidget(field, 1)
+        row.addWidget(self.field, 1)
         row.addWidget(self.browse, 0, Qt.AlignBottom)
 
     def set_text(self, text):
@@ -39,7 +41,10 @@ class _PathInput(QWidget):
             self.edit.setToolTip(text)
 
     def _pick(self):
-        folder = QFileDialog.getExistingDirectory(self, self._dialog_title, self.edit.text())
+        if self.cfg_mode:
+            folder, _ = QFileDialog.getOpenFileName(self, "选择工作集 CFG", self.edit.text(), "工作集 CFG (*.cfg)")
+        else:
+            folder = QFileDialog.getExistingDirectory(self, self._dialog_title, self.edit.text())
         if folder:
             folder = folder.replace("/", "\\")
             self.edit.setText(folder)
@@ -107,6 +112,11 @@ class InputStrip(QWidget):
         self.hint.setVisible(not narrow)
 
     def render(self, state):
+        self.schema.cfg_mode = state.feature_key == WORKSET_AUTOLOAD
+        label = "工作集 CFG" if self.schema.cfg_mode else "Schema 目录"
+        self.schema.field.setLabelText(label)
+        self.schema.edit.setAccessibleName(label)
+        self.schema.browse.setAccessibleName("浏览" + label)
         self.schema.set_text(state.schema_dir)
         self.backup.set_text(state.backup_dir)
         index = self._keys.index(state.feature_key) if state.feature_key in self._keys else 0
