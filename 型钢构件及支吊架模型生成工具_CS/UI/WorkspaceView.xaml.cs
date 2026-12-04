@@ -41,6 +41,8 @@ namespace SteelSectionProbe
             RegisterPage(new EquipmentLevelPage());
             RegisterPage(new CelLibraryPage());
             RegisterPage(new ValveActuatorPage());
+            RegisterPage(new ValveReplacementPage());
+            RegisterPage(new SurfaceInstrumentPage());
             RegisterPage(new PipeAlignmentPage());
             RegisterPage(new ComponentPropertiesPage());
             RegisterPage(new LineCoordinatesPage());
