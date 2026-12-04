@@ -142,7 +142,7 @@ class Document(object):
         def end(qname):
             node = stack.pop()
             pos = parser.CurrentByteIndex
-            if data[pos:pos + 2] == b"</":
+            if data[node.start_end - 2:node.start_end] != b"/>" and data[pos:pos + 2] == b"</":
                 node.end_start = pos
                 node.end = _scan_tag_end(data, pos)
             else:

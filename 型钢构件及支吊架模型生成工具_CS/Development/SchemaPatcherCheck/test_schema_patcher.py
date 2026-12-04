@@ -13,7 +13,8 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "Deployment", "SchemaPatcher"))
 
 from schema_patcher.engine import PatchError, apply_plan, format_log, load_plan  # noqa: E402
-from schema_patcher.features import iso_tag_expression  # noqa: E402
+from schema_patcher.features import CONFLICT, INSTALLED, MODIFY, iso_tag_expression  # noqa: E402
+from schema_patcher.surface_style import StyleDocument, _label_plan  # noqa: E402
 from schema_patcher.xmlspan import same_structure  # noqa: E402
 
 OBJ = os.path.join(HERE, "obj")
@@ -155,7 +156,58 @@ def _apply(ws, feature):
     return plan, apply_plan(plan, ws.backup, check_processes=False)
 
 
+class SurfaceStyleTests(unittest.TestCase):
+    def test_keep_custom_label_and_still_validate_critical_fields(self):
+        instrument = """<entry><name>Instrument Tags</name><id>gauge</id>
+            <include>EC_CLASS=GAUGE</include><exclude /><text>$(NAME)</text>
+            <type>Note</type><cellName>NOTE</cellName><flags /><PlaceLabel>True</PlaceLabel></entry>"""
+        surface = (instrument.replace("Instrument Tags", "Surface Instrument Tags")
+                   .replace("<id>gauge</id>", "<id>b015d2fa-f93e-4274-a8ef-c3aa07c67245</id>")
+                   .replace("EC_CLASS=GAUGE", "EC_CLASS=SSP_SURFACE_INSTRUMENT")
+                   .replace("$(NAME)", "$(IE_TAG)")
+                   .replace("<flags />", "<flags>-I</flags>"))
+        support = """<entry><name>Support Tag Labels</name>
+            <include>IE_TYPE=CT_SUPPORT</include><exclude>EC_CLASS=SSP_SURFACE_INSTRUMENT</exclude></entry>"""
+
+        def make_doc(support_entry, surface_entries):
+            payload = "<isoConfig>%s%s%s</isoConfig>" % (instrument, support_entry, surface_entries)
+            return StyleDocument(payload.encode("utf-8"), "style.xml")
+
+        installed = _label_plan(make_doc(support, surface))
+        self.assertEqual(installed.status, INSTALLED)
+        self.assertIn("flags（现有 '-I'，模板 ''）", installed.message)
+        self.assertFalse(installed.patches)
+
+        doc = make_doc(support.replace("<exclude>EC_CLASS=SSP_SURFACE_INSTRUMENT</exclude>", "<exclude />"), surface)
+        pending = _label_plan(doc)
+        self.assertEqual(pending.status, MODIFY)
+        patched = doc.apply(pending.patches)
+        self.assertIn(surface.encode("utf-8"), patched)
+        self.assertEqual(_label_plan(StyleDocument(patched, "style.xml")).status, INSTALLED)
+
+        for invalid in (surface + surface, surface.replace("$(IE_TAG)", "$(NAME)")):
+            self.assertEqual(_label_plan(make_doc(support, invalid)).status, CONFLICT)
+
+
 class SyntheticTests(unittest.TestCase):
+    def test_pipe_clamp_accepts_sort_code_added_to_base_after_installation(self):
+        _apply(self.ws, "pipe_clamp")
+        iso_path = self.ws.path("ISO")
+        original = _read(iso_path)
+        mapping = (b"<BOM_ATTR_STRUCT><NAME>SORT_CODE</NAME>"
+                   b"<ECX_VALUE>this.SORT_CODE</ECX_VALUE></BOM_ATTR_STRUCT>")
+        updated = original.replace(b"</OTH_ATTRIBUTES>", mapping + b"</OTH_ATTRIBUTES>", 1)
+        with open(iso_path, "wb") as stream:
+            stream.write(updated)
+        plan = load_plan(self.ws.schema, "pipe_clamp")
+        self.assertTrue(plan.nothing_to_do)
+        self.assertIn("现有定义无 SORT_CODE", format_log(plan))
+        self.assertEqual(_read(iso_path), updated)
+
+        with open(iso_path, "wb") as stream:
+            stream.write(updated.replace(b"this.ALIAS", b"this.NAME"))
+        self.assertTrue(load_plan(self.ws.schema, "pipe_clamp").blocked)
+
     def setUp(self):
         self.ws = Workspace()
 

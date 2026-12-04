@@ -1,6 +1,7 @@
 import os
 import shutil
 import sys
+import tempfile
 import unittest
 import uuid
 
@@ -14,6 +15,53 @@ from infrastructure.settings_store import SettingsStore  # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "tests", "ui"))
 from capture_evidence import FIXTURES  # noqa: E402
+from schema_patcher import engine  # noqa: E402
+
+
+class WorkSetCfgTests(unittest.TestCase):
+    def test_preview_apply_and_recheck(self):
+        with tempfile.TemporaryDirectory() as base:
+            workset = os.path.join(base, "Test WorkSet")
+            schemas = os.path.join(workset, "Standards", "OpenPlant", "Schemas")
+            os.makedirs(schemas)
+            cfg = workset + ".cfg"
+            original = b"\xef\xbb\xbf# WorkSet\r\n%if defined (TEST)\r\n%endif"
+            with open(cfg, "wb") as stream:
+                stream.write(original)
+            gateway = PatcherGateway()
+            snapshot, plan = gateway.check(schemas, "workset_autoload")
+            self.assertEqual(len(snapshot.pending), 1)
+            with open(cfg, "rb") as stream:
+                self.assertEqual(stream.read(), original)
+            result = engine.apply_plan(plan, os.path.join(base, "backups"), check_processes=False)
+            with open(result.files[0]["backup"], "rb") as stream:
+                self.assertEqual(stream.read(), original)
+            with open(cfg, "rb") as stream:
+                output = stream.read()
+            self.assertTrue(output.startswith(original + b"\r\n\r\n"))
+            self.assertIn(b"%level User\r\n    MS_ADDINPATH < $(CINF_USERS_PLUGINS)", output)
+            snapshot, _ = gateway.check(cfg, "workset_autoload")
+            self.assertEqual(snapshot.count(INSTALLED), 1)
+            with open(cfg, "ab") as stream:
+                stream.write(b"MS_DGNAPPS > SteelSectionProbe\r\n")
+            _, conflict = gateway.check(cfg, "workset_autoload")
+            self.assertTrue(conflict.blocked)
+
+    def test_upgrade_only_changes_legacy_condition(self):
+        from schema_patcher.workset_cfg import _BLOCK, _LEGACY_CONDITION, _MODELER_CONDITION
+
+        with tempfile.TemporaryDirectory() as base:
+            workset = os.path.join(base, "Test")
+            os.makedirs(workset)
+            cfg = workset + ".cfg"
+            legacy = _BLOCK.replace(_MODELER_CONDITION, _LEGACY_CONDITION)
+            legacy = legacy.replace("    %level User", "    # Keep this comment.\n    %level User")
+            with open(cfg, "wb") as stream:
+                stream.write(legacy.encode("ascii"))
+            snapshot, plan = PatcherGateway().check(cfg, "workset_autoload")
+            self.assertEqual(snapshot.count(MODIFIED), 1)
+            output, _ = engine.build_new_files(plan)["workset_cfg"]
+            self.assertEqual(output, legacy.replace(_LEGACY_CONDITION, _MODELER_CONDITION).encode("ascii"))
 
 
 @unittest.skipUnless(all(os.path.isfile(p) for p in FIXTURES.values()), "原始 Schema 备份不存在")
@@ -31,7 +79,9 @@ class GatewayTests(unittest.TestCase):
     def test_check_apply_recheck(self):
         gateway = PatcherGateway()
         self.assertEqual([f.key for f in gateway.features()],
-                         ["trunnion", "pipe_clamp", "iso_tag", "iso_schema", "valve_actuator", "all"])
+                         ["trunnion", "pipe_clamp", "iso_tag", "iso_schema", "valve_actuator",
+                          "local_instruments", "surface_instrument", "valve_cel", "ball_valve", "butterfly_valve",
+                          "gate_valve", "diaphragm_valve", "check_valve", "all", "workset_autoload"])
         snap, plan = gateway.check(self.schema, "all")
         self.assertEqual((snap.count(ADDED), snap.count(MODIFIED), len(snap.pending)), (12, 3, 15))
         self.assertTrue(all(e.file_lines > 1000 for e in snap.entries))

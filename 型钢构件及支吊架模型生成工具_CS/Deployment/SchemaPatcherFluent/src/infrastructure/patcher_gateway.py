@@ -32,7 +32,9 @@ def _target_line(doc, target):
     """冲突与已具备项没有插入点，按目标路径定位现有节点的行号；找不到返回 None。"""
     if doc is None or not target or target == "-":
         return None
-    node = doc.root
+    node = getattr(doc, "root", None)
+    if node is None:
+        return None
     for step in target.split("/"):
         match = _STEP.match(step)
         if match is None:
@@ -60,7 +62,7 @@ class PatcherGateway(object):
                         feature=item.feature, target=item.target, message=item.message,
                         details=tuple(item.details))
             for item in plan.items)
-        return LedgerSnapshot(plan.feature.label, plan.schema_dir, entries), plan
+        return LedgerSnapshot(plan.feature.label, plan.workset_cfg or plan.schema_dir, entries), plan
 
     def detailed_log(self, plan):
         return _engine.format_log(plan)

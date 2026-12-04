@@ -3,7 +3,7 @@ import sys
 
 
 def main():
-    if len(sys.argv) > 1 and sys.stdout is not None:
+    if len(sys.argv) > 1:
         from schema_patcher.cli import main as cli_main
         sys.exit(cli_main(sys.argv[1:]))
     from schema_patcher.gui import run

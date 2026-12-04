@@ -1,5 +1,6 @@
 """各增补项的判定与修改规则，与 Deployment 下 PowerShell 安装脚本保持一致。"""
 from collections import OrderedDict
+from functools import partial
 
 from .xmlspan import (INDENT, Patch, XmlFormatError, append_child, child, children, clone_text, path,
                       same_structure, set_text, to_element)
@@ -22,6 +23,23 @@ TRUNNION_CLASSES = ("SINGLE_PIPE_TRUNNION", "DOUBLE_PIPE_TRUNNION", "SIMPLE_ELBO
 PIPE_CLAMP_CLASS = "SSP_PIPE_CLAMP"
 ACTUATOR_CLASS = "SSP_CEL_VALVE_ACTUATOR"
 ACTUATOR_HANDLER = "CelValveActuatorComponent"
+SURFACE_CLASS = "SSP_SURFACE_INSTRUMENT"
+SURFACE_FEATURE = "surface_instrument"
+STOCK_LIBRARY = "Bentley.Building.Mechanical.ComponentLibrary"
+CATALOG_MAPPING = "OpenPlant_3D_Catalogue_AttributeProperties"
+VALVE_CELL_NAME = "SSP_VALVE_CELL_NAME"
+VALVE_GROUPS = (
+    ("ball_valve", "球阀", (("BALL_VALVE", "BallValve", "ValvePlacementTool", "Valve", False),)),
+    ("butterfly_valve", "蝶阀", (("BUTTERFLY_VALVE", "ButterflyValve", "ValvePlacementTool", "Valve", False),)),
+    ("gate_valve", "闸阀", (("GATE_VALVE", "GateValve", "ValvePlacementTool", "Valve", False),)),
+    ("diaphragm_valve", "隔膜阀", (("DIAPHRAGM_VALVE", "DiaphragmValve", "ValvePlacementTool", "Valve", False),)),
+    ("check_valve", "止回阀", (
+        ("CHECK_VALVE", "CheckValve", "InlinePlacementTool", "Valve", False),
+        ("SWING_CHECK_VALVE", "SwingCheckValve", "InlinePlacementTool", "Valve", True),
+        ("BALL_CHECK_VALVE", "BallCheckValve", "InlinePlacementTool", "Valve", True),
+        ("ANGLE_CHECK_VALVE", "AngleCheckValve", "NonInlinePlacementTool", "Fitting_Elbow", False),
+    )),
+)
 # 显示名沿用已安装工作集中的原值，否则已装过的工作集会被误判为冲突。
 ACTUATOR_LABEL = "CEL GEARBOX_OPERATOR Callback Check"
 ACTUATOR_PROPERTIES = (("SSP_CEL_VERSION", "int"), ("SSP_CEL_NAME", "string"), ("SSP_CEL_SOURCE", "string"),
@@ -128,18 +146,50 @@ def _fields(creation, names):
     return dict((name, child(creation, name, OP_NS)) for name in names)
 
 
+def _pipe_clamp_sort_code_difference(current, expected, ec_ns):
+    """Compare existing BOM labels with and without the standard SORT_CODE mapping."""
+    other_path = f"./{{{ec_ns}}}ECCustomAttributes/{{{ISO_NS}}}BOM_LABELS/{{{ISO_NS}}}OTH_ATTRIBUTES"
+    mapping_path = f"./{{{ISO_NS}}}BOM_ATTR_STRUCT[{{{ISO_NS}}}NAME='SORT_CODE']"
+    current_other = current.find(other_path)
+    expected_other = expected.find(other_path)
+    if current_other is None or expected_other is None:
+        return None
+    current_maps = current_other.findall(mapping_path)
+    expected_maps = expected_other.findall(mapping_path)
+    if len(current_maps) + len(expected_maps) != 1:
+        return None
+    mapping = (current_maps or expected_maps)[0]
+    standard = to_element("<BOM_ATTR_STRUCT><NAME>SORT_CODE</NAME>"
+                          "<ECX_VALUE>this.SORT_CODE</ECX_VALUE></BOM_ATTR_STRUCT>", ISO_NS)
+    if not same_structure(mapping, standard):
+        return None
+    parent = current_other if current_maps else expected_other
+    parent.remove(mapping)
+    if same_structure(current, expected):
+        return "现有定义含 SORT_CODE，模板无此映射" if current_maps else "现有定义无 SORT_CODE，模板含此映射"
+    return None
+
+
 def _new_root_class(ctx, file_key, type_name, build, expected_fragment):
     """新增顶层类：已存在且一致视为已安装，已存在但不同视为冲突。"""
     doc = ctx.docs[file_key]
-    existing = _class(doc, type_name)
     target = _class_path(type_name)
-    if existing is not None:
-        current = to_element(clone_text(doc, existing), doc.root.ns)
+    existing = children(doc.root, "ECClass", doc.root.ns, typeName=type_name)
+    if len(existing) > 1:
+        ctx.add(file_key, target, CONFLICT, "存在多个 %s，需人工核对。" % type_name)
+        return
+    if existing:
+        current = to_element(clone_text(doc, existing[0]), doc.root.ns)
         expected = to_element(expected_fragment, doc.root.ns)
         if same_structure(current, expected):
             ctx.add(file_key, target, INSTALLED, "已具备 %s" % type_name)
-        else:
-            ctx.add(file_key, target, CONFLICT, "已存在 %s 但内容与本工具预期不同，需人工核对，未覆盖。" % type_name)
+            return
+        if file_key == ISO and type_name == PIPE_CLAMP_CLASS:
+            difference = _pipe_clamp_sort_code_difference(current, expected, doc.root.ns)
+            if difference:
+                ctx.add(file_key, target, INSTALLED, "提示：%s。保留项目现有定义。" % difference)
+                return
+        ctx.add(file_key, target, CONFLICT, "已存在 %s 但内容与本工具预期不同，需人工核对，未覆盖。" % type_name)
         return
     patch = append_child(doc, doc.root, build, ctx.order())
     ctx.add(file_key, target, ADD, "新增类 %s" % type_name, [patch], [patch.text.strip("\r\n")],
@@ -290,6 +340,47 @@ def plan_pipe_clamp(ctx):
         _new_root_class(ctx, ISO, PIPE_CLAMP_CLASS, build, build(""))
 
 
+def plan_surface_instrument(ctx):
+    target = _class_path(SURFACE_CLASS)
+    if _class(ctx.docs[OP3D], "SUPPORT_LOCATION") is None:
+        ctx.add(OP3D, target, ERROR, "OpenPlant_3D 缺少基类 SUPPORT_LOCATION。")
+    else:
+        fragment = ('<ECClass typeName="%s" isDomainClass="True" displayLabel="外贴式仪表">'
+                    '<BaseClass>SUPPORT_LOCATION</BaseClass>'
+                    '<ECProperty propertyName="SSP_INSTRUMENT_TAG" typeName="string" displayLabel="仪表位号" />'
+                    '<ECProperty propertyName="SSP_INSTRUMENT_CELL" typeName="string" displayLabel="外形单元" />'
+                    '</ECClass>' % SURFACE_CLASS)
+        _new_root_class(ctx, OP3D, SURFACE_CLASS, lambda ind: fragment, fragment)
+
+    modeling = ctx.docs[MOD]
+    stock = _creation(modeling, "SUPPORT_LOCATION")
+    fields = _fields(stock, ("ASSEMBLY_NAME", "NAMESPACE", "CLASS_NAME", "HANDLER_TYPE")) if stock else {}
+    if not fields or any(node is None for node in fields.values()) or fields["HANDLER_TYPE"].text != "Support":
+        ctx.add(MOD, target, ERROR, "SUPPORT_LOCATION 缺少完整的原生 Support 创建属性。")
+    else:
+        clone = clone_text(modeling, stock, {fields["ASSEMBLY_NAME"]: PLUGIN, fields["NAMESPACE"]: PLUGIN,
+                                             fields["CLASS_NAME"]: "SurfaceInstrumentComponent"})
+        build = _wrap_class(SURFACE_CLASS, "False", clone)
+        _new_root_class(ctx, MOD, SURFACE_CLASS, build, build(""))
+
+    iso = ctx.docs[ISO]
+    support = _class(iso, "SUPPORT")
+    component = path(support, ("ECCustomAttributes", iso.root.ns), ("IE_Component", ISO_NS)) if support else None
+    labels = _bom_labels(iso, _class(iso, "PLANT_BASE_OBJECT"))
+    tags = _ie_tags(labels) if labels else []
+    fields = [child(component, name, ISO_NS) for name in ("IE_TYPE", "ECX_IE_SYMBOL", "ECX_IE_ITEMCODE")] if component else []
+    if not fields or any(node is None for node in fields) or fields[0].text != "CT_SUPPORT":
+        ctx.add(ISO, target, ERROR, "SUPPORT 缺少完整的原生 CT_SUPPORT 出图映射。")
+    elif len(tags) != 1:
+        ctx.add(ISO, target, ERROR, "PLANT_BASE_OBJECT 的 ISO IE_TAG 映射缺失或不唯一。")
+    else:
+        clone = clone_text(iso, component, {fields[1]: '"GAUGEBW"',
+                                            fields[2]: "this.GetClass().Name & this.SSP_INSTRUMENT_TAG"})
+        clone += clone_text(iso, labels, {tags[0]: "this.SSP_INSTRUMENT_TAG"})
+        build = _wrap_class(SURFACE_CLASS, "False", clone)
+        _new_root_class(ctx, ISO, SURFACE_CLASS, build, build(""))
+
+
 # ---------------------------------------------------------------- 轴测图引注
 
 def iso_tag_expression(fallback):
@@ -360,6 +451,105 @@ def plan_valve_actuator(ctx):
                                             fields["CLASS_NAME"]: ACTUATOR_HANDLER})
     build = _wrap_class(ACTUATOR_CLASS, "False", clone)
     _new_root_class(ctx, MOD, ACTUATOR_CLASS, build, build(""))
+
+
+def _catalog_field(ctx, type_name, field, label, complete_existing, additions=None):
+    doc = ctx.docs[OP3D]
+    ec = doc.root.ns
+    target = _class_path(type_name, "ECProperty[@propertyName='%s']" % field)
+    locate = [("ECClass", {"typeName": type_name}), ("ECProperty", {"propertyName": field})]
+    classes = children(doc.root, "ECClass", ec, typeName=type_name)
+    if len(classes) != 1:
+        ctx.add(OP3D, target, ERROR, "工作集缺少唯一的 %s 类。" % type_name)
+        return
+    cls = classes[0]
+    matches = [n for n in cls.children if n.ns == ec and n.get("propertyName") == field]
+    if len(matches) > 1 or (matches and (matches[0].local != "ECProperty" or matches[0].get("typeName") != "string")):
+        ctx.add(OP3D, target, CONFLICT, "%s 有重复定义或类型不是 string。" % field)
+        return
+    mapping_xml = ('<{tag} xmlns="{ns}"><PropertyName>{field}</PropertyName>'
+                   '<ECExpression /></{tag}>').format(tag=CATALOG_MAPPING, ns=OP_NS, field=field)
+    if not matches:
+        fragment = ('<ECProperty propertyName="%s" typeName="string" displayLabel="%s">'
+                    '<ECCustomAttributes>%s</ECCustomAttributes></ECProperty>' % (field, label, mapping_xml))
+        if additions is not None:
+            additions.append((field, fragment))
+            return
+        patch = append_child(doc, cls, lambda _: fragment, ctx.order())
+        ctx.add(OP3D, target, ADD, "增加 %s 及同名规格映射" % field, [patch], [fragment], locate)
+        return
+
+    prop = matches[0]
+    mappings = [mapping for attrs in children(prop, "ECCustomAttributes", ec)
+                for mapping in children(attrs, CATALOG_MAPPING, OP_NS)]
+    if not mappings and complete_existing:
+        patch = _append_into_attributes(ctx, doc, prop, mapping_xml)
+        ctx.add(OP3D, target, ADD, "为 %s 补齐同名规格映射" % field, [patch], [mapping_xml], locate)
+        return
+    columns = children(mappings[0], "PropertyName", OP_NS) if mappings else []
+    expressions = children(mappings[0], "ECExpression", OP_NS) if mappings else []
+    if len(mappings) == 1 and len(columns) == 1 and columns[0].text == field and not any(
+            expression.text.strip() or expression.children for expression in expressions):
+        ctx.add(OP3D, target, INSTALLED, "已具备 %s 及同名规格映射" % field)
+    else:
+        ctx.add(OP3D, target, CONFLICT, "%s 的规格映射不同，停止写入。" % field)
+
+
+def _replace_stock_handler(ctx, type_name, stock_namespace, stock_class, plugin_namespace, plugin_class, tool, handler):
+    doc = ctx.docs[MOD]
+    ec = doc.root.ns
+    target = _class_path(type_name, "ECCustomAttributes", "CREATION_ATTRIBUTE")
+    locate = [("ECClass", {"typeName": type_name}), ("ECCustomAttributes", {}), ("CREATION_ATTRIBUTE", {})]
+    classes = children(doc.root, "ECClass", ec, typeName=type_name)
+    creations = [creation for attrs in children(classes[0], "ECCustomAttributes", ec)
+                 for creation in children(attrs, "CREATION_ATTRIBUTE", OP_NS)] if len(classes) == 1 else []
+    if len(creations) != 1:
+        ctx.add(MOD, target, ERROR, "%s 缺少唯一的 CREATION_ATTRIBUTE。" % type_name)
+        return
+    keys = ("ASSEMBLY_NAME", "NAMESPACE", "CLASS_NAME", "PLACEMENT_TOOL", "HANDLER_TYPE")
+    matches = [children(creations[0], key, OP_NS) for key in keys]
+    if any(len(nodes) != 1 for nodes in matches):
+        ctx.add(MOD, target, ERROR, "%s 的创建属性字段不完整或有重复。" % type_name)
+        return
+    fields = [nodes[0] for nodes in matches]
+    values = tuple(node.text for node in fields)
+    if values[3:] != (tool, handler):
+        ctx.add(MOD, target, CONFLICT, "%s 的放置工具或处理器类型与原厂定义不同。" % type_name)
+        return
+    wanted = (PLUGIN, plugin_namespace, plugin_class)
+    if values[:3] == wanted:
+        ctx.add(MOD, target, INSTALLED, "已具备 %s 处理器" % plugin_class)
+    elif values[:3] != (STOCK_LIBRARY, stock_namespace, stock_class):
+        ctx.add(MOD, target, CONFLICT, "%s 已有非原厂处理器，停止写入。" % type_name)
+    else:
+        patches = [set_text(doc, node, value, ctx.order()) for node, value in zip(fields, wanted)]
+        details = ["%s：%s → %s" % (key, old, new) for key, old, new in zip(keys, values, wanted)]
+        ctx.add(MOD, target, MODIFY, "处理器改为 %s" % plugin_class, patches, details, locate)
+
+
+def plan_local_instruments(ctx):
+    fields = (("CELL_NAME", "单元名"), ("CELL_ROT_X", "单元旋转X(度)"),
+              ("CELL_ROT_Y", "单元旋转Y(度)"), ("CELL_ROT_Z", "单元旋转Z(度)"))
+    additions = []
+    for field, label in fields:
+        _catalog_field(ctx, "GAUGE", field, label, complete_existing=True, additions=additions)
+    if additions:
+        doc = ctx.docs[OP3D]
+        names, fragments = zip(*additions)
+        patch = append_child(doc, _class(doc, "GAUGE"), lambda ind: ("\n" + ind).join(fragments), ctx.order())
+        ctx.add(OP3D, _class_path("GAUGE"), ADD, "增加字段及同名规格映射：" + "、".join(names),
+                [patch], list(fragments), [("ECClass", {"typeName": "GAUGE"})])
+    _replace_stock_handler(ctx, "GAUGE", STOCK_LIBRARY + ".Fittings.Round", "InstrumentGauge",
+                           PLUGIN + ".LocalInstruments", "CelInstrumentComponent",
+                           "FittingPlacementTool", "Fitting_Closure")
+
+
+def plan_native_valves(ctx, valves):
+    for type_name, stock_class, tool, handler, inherited in valves:
+        if not inherited:
+            _catalog_field(ctx, type_name, VALVE_CELL_NAME, "阀体 CEL 单元名", complete_existing=False)
+        _replace_stock_handler(ctx, type_name, STOCK_LIBRARY + ".Valve", stock_class,
+                               PLUGIN + ".LocalValves", "Cel" + stock_class + "Component", tool, handler)
 
 
 # ---------------------------------------------------------------- 轴测图 Schema（KB0098072）
@@ -468,14 +658,41 @@ _ACTUATOR = Feature(
     "OpenPlant_3D：新增 SSP_CEL_VALVE_ACTUATOR（继承 GEARBOX_OPERATOR）及 6 个 CEL 快照字段；\n"
     "Modeling：创建属性复制自 GEARBOX_OPERATOR，处理器改为本插件 CelValveActuatorComponent。Isoextractor 不改。",
     (OP3D, MOD), (plan_valve_actuator,))
+_INSTRUMENTS = Feature(
+    "local_instruments", "增加就地仪表 CEL",
+    "给 GAUGE 补齐 CELL_NAME、CELL_ROT_X/Y/Z 及同名规格映射，连接就地仪表几何处理器。",
+    (OP3D, MOD), (plan_local_instruments,))
+_SURFACE = Feature(
+    SURFACE_FEATURE, "增加外贴式仪表",
+    "检查三份 Schema 的外贴式仪表类与所选 ISO 样式的仪表位号、Fittings 材料分组。\n"
+    "ISO 样式留空时使用当前工作集的 IFC。",
+    (OP3D, MOD, ISO), (plan_surface_instrument,))
+_VALVE_FEATURES = tuple(Feature(
+    key, "增加%s CEL" % label,
+    "增补 SSP_VALVE_CELL_NAME 规格映射和 %s CEL 几何处理器，保留原生放置工具。" % label,
+    (OP3D, MOD), (partial(plan_native_valves, valves=valves),))
+    for key, label, valves in VALVE_GROUPS)
+_VALVES = Feature(
+    "valve_cel", "增加全部阀门 CEL",
+    "接入球阀、蝶阀、闸阀、隔膜阀和已支持的止回阀。空绑定继续使用原厂外形。",
+    (OP3D, MOD), (partial(plan_native_valves, valves=tuple(valve for _, _, group in VALVE_GROUPS for valve in group)),))
+WORKSET_AUTOLOAD = "workset_autoload"
+_WORKSET_AUTOLOAD = Feature(
+    WORKSET_AUTOLOAD, "修改工作集 CFG（插件自动加载）",
+    "选择与工作集同名的 .cfg，配置仅在 OpenPlant Modeler 中从 UsersPlugins 自动加载 SteelSectionProbe.dll。",
+    (), ())
 _ALL = Feature(
-    "all", "全部", "依次执行：增加耳轴、增加正式管夹、修改轴测图出图、增加执行机构（不含修复轴测图 Schema）。",
+    "all", "全部", "依次执行耳轴、正式管夹、轴测图出图和执行机构。轴测图 Schema 修复和仪表、阀门 CEL 单独启用。",
     (OP3D, MOD, ISO), (plan_trunnion, plan_pipe_clamp, plan_iso_tag, plan_valve_actuator))
 
-FEATURES = OrderedDict((f.key, f) for f in (_TRUNNION, _PIPE_CLAMP, _ISO_TAG, _ISO_SCHEMA, _ACTUATOR, _ALL))
+FEATURES = OrderedDict((f.key, f) for f in (
+    _TRUNNION, _PIPE_CLAMP, _ISO_TAG, _ISO_SCHEMA, _ACTUATOR, _INSTRUMENTS, _SURFACE, _VALVES,
+    *_VALVE_FEATURES, _ALL, _WORKSET_AUTOLOAD))
 _PLANNER_LABELS = {plan_trunnion: _TRUNNION.label, plan_pipe_clamp: _PIPE_CLAMP.label,
                    plan_iso_tag: _ISO_TAG.label, plan_iso_schema: _ISO_SCHEMA.label,
                    plan_valve_actuator: _ACTUATOR.label}
+for _feature in (_INSTRUMENTS, _SURFACE, _VALVES, *_VALVE_FEATURES):
+    _PLANNER_LABELS[_feature.planners[0]] = _feature.label
 
 
 def plan_feature(feature, docs):
