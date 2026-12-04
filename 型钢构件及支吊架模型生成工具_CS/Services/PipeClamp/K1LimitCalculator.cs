@@ -154,7 +154,7 @@ namespace SteelSectionProbe
         /// <paramref name="isPipe"/> 为真且读到公称直径时按其匹配 DN 与子项。
         /// </summary>
         internal static K1LimitPlan Calculate(K1LimitParameters parameters,bool isPipe,
-            double? nominalMm)
+            double? nominalMm,double? outsideMm=null)
         {
             if(parameters==null) throw new ArgumentNullException("parameters");
             int dn=parameters.Dn;
@@ -166,14 +166,14 @@ namespace SteelSectionProbe
             string key=K1LimitCatalog.IsKnownKey(parameters.SubitemKey)
                 ?K1LimitCatalog.Require(parameters.SubitemKey).Key
                 :K1LimitCatalog.SubitemForDn(dn);
-            return Calculate(dn,key,parameters.ExistingWidthMm,parameters.Material);
+            return Calculate(dn,key,parameters.ExistingWidthMm,parameters.Material,outsideMm);
         }
 
         internal static K1LimitPlan Calculate(int dn,string subitemKey,double existingWidthMm,
-            string material)
+            string material,double? customOutsideMm=null)
         {
             var item=K1LimitCatalog.Require(subitemKey);
-            double outsideMm=K1LimitCatalog.Od(dn);
+            double outsideMm=customOutsideMm.HasValue?customOutsideMm.Value:K1LimitCatalog.Od(dn);
             foreach(double value in new[]{existingWidthMm,outsideMm})
                 if(double.IsNaN(value) || double.IsInfinity(value) || value<=0.0)
                     throw new InvalidOperationException("尺寸参数必须是有限的正数。");

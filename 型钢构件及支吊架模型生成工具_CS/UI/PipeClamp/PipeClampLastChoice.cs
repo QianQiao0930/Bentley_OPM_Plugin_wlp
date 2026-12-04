@@ -26,6 +26,9 @@ namespace SteelSectionProbe
             public string A2Insulation="0",E1Material="",K1Width="100",K1Material="Q235B";
             public string T4Insulation="50",T4Length="300",T4Name="T4",T4Temp="A",T4Material="C1",T4F="";
             public bool E1Stainless,T4Pipe,T4InsulationBuild;
+            /// <summary>按外径选择管夹：勾选状态与上次外径（mm）。</summary>
+            public bool CustomOutside;
+            public double? CustomOutsideMm;
         }
         private static string FilePath
         {

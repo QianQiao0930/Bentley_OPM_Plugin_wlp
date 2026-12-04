@@ -159,6 +159,21 @@ namespace SteelSectionProbe
                         "塑料管原始直径按标准DN复核后仍可建立原生关系 "+kind);
                     plastic.Cancel();
                 }
+                World.Reset();
+                World.Pipe.NominalMm=110;World.Pipe.OutsideMm=110;
+                World.Source["NOMINAL_DIAMETER"].DoubleValue=110;
+                var manualOd=Preview(PipeClampKind.E1Guide,true,reset:false);
+                manualOd.SetOutsideOverride(true);
+                manualOd.Confirm();
+                Check(manualOd.LastConfirmedNative,"按外径选择时不再要求构件DN与管道原始DN相等");
+                manualOd.Cancel();
+                World.Reset();
+                World.Pipe.NominalMm=null;World.Pipe.OutsideMm=110;
+                var missingNominal=Preview(PipeClampKind.E1Guide,true,reset:false);
+                missingNominal.SetOutsideOverride(true);
+                missingNominal.Confirm();
+                Check(missingNominal.LastConfirmedNative,"按外径选择时管道缺少公称直径也能建立原生关系");
+                missingNominal.Cancel();
                 foreach(string change in new[]{"axis","unit","model","dn","deleted","locked","identity"})
                 {
                     var session=Preview(PipeClampKind.A1UBolt);

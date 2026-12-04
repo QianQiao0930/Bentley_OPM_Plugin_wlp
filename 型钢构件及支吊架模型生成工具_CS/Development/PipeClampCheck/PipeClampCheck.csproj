@@ -7,6 +7,7 @@
     <Compile Include="../../Domain/E1Guide/E1GuideModels.cs" Link="E1GuideModels.cs" />
     <Compile Include="../../Domain/E1Guide/E1GuideSegment.cs" Link="E1GuideSegment.cs" />
     <Compile Include="../../Data/E1Guide/E1GuideCatalog.cs" Link="E1GuideCatalog.cs" />
+    <Compile Include="../../Services/E1Guide/E1GuideCalculator.cs" Link="E1GuideCalculator.cs" />
     <Compile Include="../../Domain/PipeClamp/PipeClampModels.cs" Link="PipeClampModels.cs" />
     <Compile Include="../../Domain/PipeClamp/U3ClampPlan.cs" Link="U3ClampPlan.cs" />
     <Compile Include="../../Data/PipeClamp/U3ClampCatalog.cs" Link="U3ClampCatalog.cs" />

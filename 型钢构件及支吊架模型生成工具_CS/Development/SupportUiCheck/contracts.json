@@ -6,6 +6,7 @@
       "AxisOffset_Changed",
       "Cancel_Click",
       "Confirm_Click",
+      "CustomOutside_Changed",
       "End_Click",
       "K1Dn_Changed",
       "Kind_Changed",
@@ -20,6 +21,14 @@
       },
       "KindHintText": {
         "Visibility": "Collapsed"
+      },
+      "CustomOutsideCheck": {
+        "Checked": "CustomOutside_Changed",
+        "Unchecked": "CustomOutside_Changed"
+      },
+      "CustomOutsideCombo": {
+        "SelectionChanged": "CustomOutside_Changed",
+        "IsEnabled": "{Binding IsChecked, ElementName=CustomOutsideCheck}"
       },
       "A1Panel": {},
       "A1DnCombo": {
@@ -269,7 +278,7 @@
       }
     ],
     "bindings": [],
-    "businessSha256": "5c8ea282e0bab83a039e1394dd9c855d1512b21971f4ba1192d5afb6ffa788d3"
+    "businessSha256": "6f1941b02ee0858d35da724b97dc487adaf7291c93773540a180bd2f9898fe03"
   },
   "ElbowTrunnion/ElbowTrunnionPage.xaml": {
     "class": "ElbowTrunnionPage",

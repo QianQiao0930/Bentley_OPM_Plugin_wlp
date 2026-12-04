@@ -27,7 +27,8 @@ namespace SteelSectionProbe
             else rubber = 0;
             if (insulation.HasValue && (!Finite(insulation.Value) || insulation.Value != 0))
                 throw new InvalidOperationException("U3 请选择不保温立管。");
-            var clamp = A1ClampCalculator.Calculate(dn, false, null, angle, pipe);
+            var clamp = A1ClampCalculator.Calculate(dn, false, null, angle, pipe,
+                PipeClampNumbering.DefaultMaterialCode, outside);
             double radius = clamp.Row.OutsideMm / 2;
             if (outside.HasValue && (!Finite(outside.Value) || Math.Abs(outside.Value - 2 * radius) > 2))
                 throw new InvalidOperationException("管道外径与 A1 管卡规格不匹配。");

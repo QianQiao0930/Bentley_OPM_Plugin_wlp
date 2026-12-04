@@ -18,7 +18,7 @@ namespace SteelSectionProbe
         { return value.ToString("0.#",CultureInfo.InvariantCulture); }
 
         internal static T4ShoeLayout BuildLayout(L2ShoeParameters parameters,bool isPipe,
-            double? nominalMm,double? coldMm)
+            double? nominalMm,double? coldMm,double? outsideMm=null)
         {
             if(parameters==null) throw new ArgumentNullException("parameters");
             int dn=parameters.Dn;
@@ -27,7 +27,14 @@ namespace SteelSectionProbe
             var t4=T4ShoeCatalog.Require(dn);
             double cold=isPipe&&coldMm.HasValue?coldMm.Value:parameters.ColdMm;
             double height=L2ShoeCatalog.HeightForCold(cold);
-            double pipeRadius=t4.OutsideMm/2.0;
+            double pipeOutside=t4.OutsideMm;
+            if(outsideMm.HasValue)
+            {
+                if(double.IsNaN(outsideMm.Value) || double.IsInfinity(outsideMm.Value) || outsideMm.Value<=0.0)
+                    throw new InvalidOperationException("管夹外径必须是大于 0 的有限数字（mm）。");
+                pipeOutside=outsideMm.Value;
+            }
+            double pipeRadius=pipeOutside/2.0;
             double insulationRadius=pipeRadius+cold;
             double insulationOd=2.0*insulationRadius;
             double outerRadius=insulationRadius+row.T3Mm;
@@ -35,7 +42,7 @@ namespace SteelSectionProbe
             double bottomZ=-(pipeRadius+height);
             double boltDiameter=T4ShoeCatalog.BoltDiametersMm[row.Bolt];
             var layout=new T4ShoeLayout {
-                Code="L2",Dn=dn,Nps=t4.Nps,OutsideMm=t4.OutsideMm,
+                Code="L2",Dn=dn,Nps=t4.Nps,OutsideMm=pipeOutside,
                 PipeRadiusMm=pipeRadius,InsulationMm=cold,
                 InsulationRadiusMm=insulationRadius,InsulationOdMm=insulationOd,
                 T1Mm=row.T1Mm,T2Mm=row.T2Mm,T3Mm=row.T3Mm,

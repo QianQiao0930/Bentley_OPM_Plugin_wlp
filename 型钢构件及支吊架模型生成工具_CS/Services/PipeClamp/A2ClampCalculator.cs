@@ -18,23 +18,35 @@ namespace SteelSectionProbe
         /// 匹配表 1）；匹配不上或点选直线时改用面板兜底管径。保温厚度为 null 时同样用面板兜底值。
         /// </summary>
         internal static A2ClampPlan Calculate(A2ClampParameters parameters,bool isPipe,
-            double? nominalMm,double? insulationMm)
+            double? nominalMm,double? insulationMm,double? outsideMm=null)
         {
             if(parameters==null) throw new ArgumentNullException("parameters");
             int? matched=isPipe?A2ClampCatalog.MatchDn(nominalMm):null;
             int dn=matched.HasValue?matched.Value:parameters.FallbackDn;
             double insulation=insulationMm.HasValue?insulationMm.Value:parameters.FallbackInsulationMm;
-            return Calculate(dn,insulation,parameters.MaterialCode);
+            return Calculate(dn,insulation,parameters.MaterialCode,outsideMm);
         }
 
         /// <summary>按表 1 管径与保温厚度解析尺寸（保温层存在时按外径放大内孔）。</summary>
-        internal static A2ClampPlan Calculate(int dn,double insulationMm,string materialCode=PipeClampNumbering.DefaultMaterialCode)
+        /// <param name="outsideMm">
+        /// 指定管道实际外径时，内孔 A 按该外径加上原表净隙生成；null 使用表 1 的 A。
+        /// 用于塑料管等外径与钢管不同的场合。
+        /// </param>
+        internal static A2ClampPlan Calculate(int dn,double insulationMm,
+            string materialCode=PipeClampNumbering.DefaultMaterialCode,double? outsideMm=null)
         {
             if(double.IsNaN(insulationMm) || double.IsInfinity(insulationMm) || insulationMm<0.0)
                 throw new InvalidOperationException("保温厚度必须是大于等于 0 的数字（mm）。");
             var row=A2ClampCatalog.Require(dn);
             string material=PipeClampNumbering.NormalizeMaterialCode(materialCode);
             double a=row.A,b=row.B,c=row.C,d=row.D;
+            if(outsideMm.HasValue)
+            {
+                if(double.IsNaN(outsideMm.Value) || double.IsInfinity(outsideMm.Value) || outsideMm.Value<=0.0)
+                    throw new InvalidOperationException("管夹外径必须是大于 0 的有限数字（mm）。");
+                double clearance=row.A-PipeClampCatalog.SteelOutside(dn);
+                a=outsideMm.Value+clearance;
+            }
             if(A2ClampCatalog.AccommodateInsulation && insulationMm>0.0)
             {
                 // 按保温层外径放大内孔：孔径 A′ = A + 2×保温厚度。螺栓孔心距中心 B 是
@@ -50,6 +62,9 @@ namespace SteelSectionProbe
             foreach(double value in new[]{a,c,d,thickness,width,cylinderDiameter,boxLength,boxWidth})
                 if(double.IsNaN(value) || double.IsInfinity(value) || value<=0.0)
                     throw new InvalidOperationException("尺寸参数必须是有限的正数。");
+            if(outsideMm.HasValue && a/2.0>=b)
+                throw new InvalidOperationException("外径 "+outsideMm.Value.ToString("0.#",CultureInfo.InvariantCulture)+
+                    " mm 超过 DN"+dn+" 管夹的内孔/螺栓中心范围，请选择更大的 DN。");
 
             double boltDiameter=row.BoltDiameterMm;
             double holeRadius=(boltDiameter+2.0)/2.0;

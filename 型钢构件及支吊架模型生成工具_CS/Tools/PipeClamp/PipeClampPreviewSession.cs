@@ -24,7 +24,10 @@ namespace SteelSectionProbe
         private PipeClampKind kind;
         private string cellName;
         private PipeClampSelection sourceBinding;
+        private bool outsideOverride;
         internal bool LastConfirmedNative { get; private set; }
+        /// <summary>按外径选择时，构件 DN 来自外径匹配而非管道自动识别，确认时不再用管道 DN 复核。</summary>
+        internal void SetOutsideOverride(bool enabled) { outsideOverride = enabled; }
         internal void BindSource(PipeClampSelection source)
         {
             sourceBinding=source==null?null:new PipeClampSelection {
@@ -270,8 +273,9 @@ namespace SteelSectionProbe
                     log("确认源元素="+sourceBinding.ElementId+"；原生身份="+sourceBinding.NativePipeInstanceId+"；类别="+definition.Code);
                     double scale=Session.Instance.GetActiveDgnModel().GetModelInfo().UorPerMeter/1000.0;
                     var point=new[]{center.X/scale,center.Y/scale,center.Z/scale};
-                    var pipe=NativePipeSupportSource.Resolve(sourceBinding,point,definition.Dn,
-                        value=>PipeClampCatalog.MatchPipeDn(kind,value));
+                    Func<double,int?> matchDn=null;
+                    if(!outsideOverride) matchDn=value=>PipeClampCatalog.MatchPipeDn(kind,value);
+                    var pipe=NativePipeSupportSource.Resolve(sourceBinding,point,definition.Dn,matchDn,outsideOverride);
                     DTransform3d placement,inverse;
                     NativePipeSupportSource.Frame(center,axis,out placement,out inverse);
                     string recipe = NativeRecipe(definition.Code, scale);

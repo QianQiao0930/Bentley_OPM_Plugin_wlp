@@ -6,7 +6,8 @@ namespace SteelSectionProbe
     {
         internal static E1GuidePlan Calculate(int dn,string itemKey,bool stainless,string material,
             double sx,double sy,double sz,double ex,double ey,double ez,
-            double clickX,double clickY,double clickZ,string pipeNumber,ulong sourceId,bool isAuxiliaryLine)
+            double clickX,double clickY,double clickZ,string pipeNumber,ulong sourceId,bool isAuxiliaryLine,
+            double? outsideMm=null)
         {
             double dx=ex-sx,dy=ey-sy,dz=ez-sz;
             double horizontal=Math.Sqrt(dx*dx+dy*dy);
@@ -15,6 +16,12 @@ namespace SteelSectionProbe
                 throw new InvalidOperationException("E1 导向架仅适用于坡度不超过 30° 的直线段。");
             var item=string.IsNullOrEmpty(itemKey)?E1GuideCatalog.AutomaticItem(dn):E1GuideCatalog.Item(itemKey);
             double od=E1GuideCatalog.Outside(dn);
+            if(outsideMm.HasValue)
+            {
+                if(double.IsNaN(outsideMm.Value) || double.IsInfinity(outsideMm.Value) || outsideMm.Value<=0.0)
+                    throw new InvalidOperationException("管夹外径必须是大于 0 的有限数字（mm）。");
+                od=outsideMm.Value;
+            }
             double ux=dx/horizontal,uy=dy/horizontal;
             double t=((clickX-sx)*dx+(clickY-sy)*dy+(clickZ-sz)*dz)/
                 (dx*dx+dy*dy+dz*dz);

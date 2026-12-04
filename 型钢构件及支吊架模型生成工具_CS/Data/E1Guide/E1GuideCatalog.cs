@@ -11,6 +11,8 @@ namespace SteelSectionProbe
 
         internal static readonly int[] Dns={15,20,25,32,40,50,65,80,90,100,125,150,200,250,300,350,400,450,500,600,650,700,750,800,850,900};
         private static readonly double[] Ods={21.3,26.7,33.4,42.2,48.3,60.3,73,88.9,101.6,114.3,141.3,168.3,219.1,273,323.8,355.6,406.4,457,508,609.6,660.4,711.2,762,812.8,863.6,914.4};
+        /// <summary>标准钢管外径表副本，供“按外径选择管夹”生成下拉项，调用方不得修改。</summary>
+        internal static double[] OutsideValues { get { return (double[])Ods.Clone(); } }
         internal static readonly E1GuideItem[] Items={
             new E1GuideItem {Key="A",MinDn=15,MaxDn=65,Specification="□50×50×10",FaceWidthMm=50,DepthMm=10,LinerWidthMm=50,LinerHeightMm=50,LinerThicknessMm=1,LoadKn=1},
             new E1GuideItem {Key="B",MinDn=80,MaxDn=150,FamilyId="equal_angle",ProfileName="L50x50x6",ModeId="outer_corner",Specification="∠50×6",FaceWidthMm=50,DepthMm=50,LinerWidthMm=50,LinerHeightMm=60,LinerThicknessMm=2,LoadKn=4},

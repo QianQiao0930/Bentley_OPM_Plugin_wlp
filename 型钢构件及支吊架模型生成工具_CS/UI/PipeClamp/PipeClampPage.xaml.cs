@@ -44,6 +44,9 @@ namespace SteelSectionProbe
             AxisSlideTool.Moved+=OnSlideMoved;
 
             KindCombo.ItemsSource=PipeClampCatalog.All.Select(x=>x.Label).ToArray();
+            CustomOutsideCombo.ItemsSource=PipeClampCatalog.OutsideChoices
+                .Select(od=>od.ToString("0.#",CultureInfo.InvariantCulture)+" mm").ToArray();
+            CustomOutsideCombo.SelectedIndex=NearestOutsideIndex(114.3);
             A1DnCombo.ItemsSource=A1ClampCatalog.All
                 .Select(row=>"DN"+row.Dn+"  |  "+row.Nps).ToArray();
             A2DnCombo.ItemsSource=A2ClampCatalog.All
@@ -107,9 +110,17 @@ namespace SteelSectionProbe
             L2FCodeText.Text=Space(last.L2FCode);
             L2PipeCheck.IsChecked=last.L2Pipe;
             L2InsulationCheck.IsChecked=last.L2InsulationBuild;
+            if(last.CustomOutsideMm.HasValue)
+            {
+                int index=NearestOutsideIndex(last.CustomOutsideMm.Value);
+                if(index>=0) CustomOutsideCombo.SelectedIndex=index;
+            }
+            CustomOutsideCheck.IsChecked=last.CustomOutside;
 
             ready=true;
+            if(CustomOutsideCheck.IsChecked==true) SyncCustomDn();
             UpdatePanelVisibility();
+            UpdateOutsideControls();
             RefreshSpecification();
         }
 
@@ -124,6 +135,107 @@ namespace SteelSectionProbe
         { return value<min?min:(value>max?max:value); }
         private static string Space(string value)
         { return string.IsNullOrEmpty(value)?"":value; }
+        private static int NearestOutsideIndex(double value)
+        {
+            int best=0;
+            double error=double.MaxValue;
+            for(int i=0;i<PipeClampCatalog.OutsideChoices.Length;i++)
+            {
+                double difference=Math.Abs(PipeClampCatalog.OutsideChoices[i]-value);
+                if(difference<error) { error=difference; best=i; }
+            }
+            return best;
+        }
+
+        // -- 按外径选择 -------------------------------------------------------
+
+        private double? CustomOutsideMm()
+        {
+            if(CustomOutsideCheck.IsChecked!=true) return null;
+            int index=CustomOutsideCombo.SelectedIndex;
+            if(index<0 || index>=PipeClampCatalog.OutsideChoices.Length) return null;
+            return PipeClampCatalog.OutsideChoices[index];
+        }
+        private int? CustomDn()
+        {
+            double? outside=CustomOutsideMm();
+            return outside.HasValue?PipeClampCatalog.MatchDnByOutside(CurrentKind(),outside.Value):null;
+        }
+        private int CustomDnOrPanel(int panel)
+        {
+            double? outside=CustomOutsideMm();
+            if(!outside.HasValue) return panel;
+            int? dn=CustomDn();
+            if(!dn.HasValue)
+                throw new InvalidOperationException("外径 "+outside.Value.ToString("0.#",CultureInfo.InvariantCulture)+
+                    " mm 与当前管夹规格不匹配，请改选外径或管夹类型。");
+            return dn.Value;
+        }
+        private void CustomOutside_Changed(object sender,RoutedEventArgs e)
+        {
+            if(!ready) return;
+            if(CustomOutsideCheck.IsChecked==true) SyncCustomDn();
+            UpdateOutsideControls();
+            Parameter_Changed(sender,e);
+        }
+        private void SyncCustomDn()
+        {
+            int? dn=CustomDn();
+            if(!dn.HasValue) return;
+            settingDn=true;
+            try
+            {
+                switch(CurrentKind())
+                {
+                    case PipeClampKind.A1UBolt:
+                        SetDnIndex(A1DnCombo,Array.FindIndex(A1ClampCatalog.All,x=>x.Dn==dn.Value));break;
+                    case PipeClampKind.A2StandardTwoBolt:
+                        SetDnIndex(A2DnCombo,Array.FindIndex(A2ClampCatalog.All,x=>x.Dn==dn.Value));break;
+                    case PipeClampKind.A22ColdTwoBolt:
+                        SetDnIndex(A22DnCombo,Array.IndexOf(E1GuideCatalog.Dns,dn.Value));break;
+                    case PipeClampKind.A24ColdFourBolt:
+                        SetDnIndex(A24DnCombo,Array.IndexOf(E1GuideCatalog.Dns,dn.Value));break;
+                    case PipeClampKind.E1Guide:
+                        SetDnIndex(E1DnCombo,Array.IndexOf(E1GuideCatalog.Dns,dn.Value));break;
+                    case PipeClampKind.K1Limit:
+                        SetDnIndex(K1DnCombo,Array.IndexOf(K1LimitCatalog.DnChoices,dn.Value));break;
+                    case PipeClampKind.T4Insulated:
+                        SetDnIndex(T4DnCombo,Array.IndexOf(T4ShoeCatalog.DnChoices,dn.Value));break;
+                    case PipeClampKind.L2ColdShoe:
+                        SetDnIndex(L2DnCombo,Array.IndexOf(L2ShoeCatalog.DnChoices,dn.Value));break;
+                    case PipeClampKind.U3BearingUBolt:
+                        SetDnIndex(U3DnCombo,Array.FindIndex(U3ClampCatalog.Rows,x=>x.Dn==dn.Value));break;
+                }
+            }
+            finally { settingDn=false; }
+        }
+        private static void SetDnIndex(ComboBox combo,int index)
+        { if(index>=0 && index<combo.Items.Count) combo.SelectedIndex=index; }
+        private void UpdateOutsideControls()
+        {
+            bool custom=CustomOutsideCheck.IsChecked==true;
+            CustomOutsideCombo.IsEnabled=custom;
+            foreach(var combo in new[]{A1DnCombo,A2DnCombo,A22DnCombo,A24DnCombo,E1DnCombo,
+                K1DnCombo,T4DnCombo,L2DnCombo,U3DnCombo})
+                combo.IsEnabled=!custom;
+            double? outside=CustomOutsideMm();
+            if(!custom)
+            {
+                CustomOutsideHint.Text="勾选后不读取管道外径；DN 按所选外径对应的钢管外径自动匹配。";
+                return;
+            }
+            if(!outside.HasValue)
+            {
+                CustomOutsideHint.Text="请选择管夹外径。";
+                return;
+            }
+            int? dn=CustomDn();
+            CustomOutsideHint.Text=dn.HasValue
+                ?"外径 "+outside.Value.ToString("0.#",CultureInfo.InvariantCulture)+" mm → DN"+dn.Value+
+                    "；本次按面板外径生成，不读取管道外径。"
+                :"外径 "+outside.Value.ToString("0.#",CultureInfo.InvariantCulture)+
+                    " mm 超出当前管夹规格范围，请改选外径或管夹类型。";
+        }
 
         public void OnActivated() { active=true; }
         public void OnDeactivated()
@@ -193,6 +305,7 @@ namespace SteelSectionProbe
             bool isPipe=selection!=null && selection.IsPipe;
             double? nominal=selection==null?null:selection.NominalMm;
             double? insulation=selection==null?null:selection.InsulationMm;
+            UpdateOutsideControls();
             try
             {
                 switch(CurrentKind())
@@ -209,7 +322,7 @@ namespace SteelSectionProbe
                     }
                     case PipeClampKind.A2StandardTwoBolt:
                     {
-                        var plan=A2ClampCalculator.Calculate(A2Parameters(),isPipe,nominal,insulation);
+                        var plan=A2Plan();
                         A2SpecText.Text=CompactSpecification(plan.Dn,"保温",plan.InsulationMm)+" · 编号 "+plan.AssemblyTag;
                         break;
                     }
@@ -217,29 +330,35 @@ namespace SteelSectionProbe
                     case PipeClampKind.A24ColdFourBolt:
                     {
                         bool four=CurrentKind()==PipeClampKind.A24ColdFourBolt;
-                        var plan=A22ClampCalculator.Calculate(four?A24Parameters():A22Parameters(),
-                            isPipe,nominal,selection==null?null:selection.OutsideMm,insulation,four);
+                        var plan=A22Plan(four);
                         (four?A24SpecText:A22SpecText).Text=CompactSpecification(plan.Dn,"保冷",plan.ColdThicknessMm);
                         break;
                     }
                     case PipeClampKind.E1Guide:
-                        E1SpecText.Text="当前规格：DN"+E1Dn(selection)+" · 子项 "+(E1ItemKey()??"自动");
+                    {
+                        double? outside=CustomOutsideMm();
+                        E1SpecText.Text="当前规格：DN"+E1Dn(selection)+" · 子项 "+(E1ItemKey()??"自动")+
+                            (outside.HasValue?" · 外径 "+outside.Value.ToString("0.#",CultureInfo.InvariantCulture)+" mm":"");
                         break;
+                    }
                     case PipeClampKind.K1Limit:
                     {
-                        var plan=K1LimitCalculator.Calculate(K1Parameters(),isPipe,nominal);
+                        var plan=K1Plan();
                         K1SpecText.Text="当前规格：DN"+plan.Dn+" · 编号 "+plan.Number;
                         break;
                     }
                     case PipeClampKind.T4Insulated:
                     {
-                        var layout=T4ShoeCalculator.BuildLayout(T4Parameters(),isPipe,nominal,insulation);
+                        var layout=T4Plan();
                         T4ShoeCalculator.BuildBooleanLayout(layout);
                         T4SpecText.Text=CompactSpecification(layout.Dn,"隔热",layout.InsulationMm)+
                             " · 长度 "+layout.ShoeLengthMm.ToString("0.###",CultureInfo.InvariantCulture)+" mm";
+                        bool custom=CustomOutsideMm().HasValue;
                         bool pipeDn=isPipe && T4ShoeCatalog.MatchDn(nominal).HasValue;
                         bool pipeThickness=isPipe && insulation.HasValue;
-                        T4SourceText.Text=pipeDn && pipeThickness?"已读取管道管径和隔热厚度。":
+                        T4SourceText.Text=custom?"按所选外径 "+layout.OutsideMm.ToString("0.#",CultureInfo.InvariantCulture)+
+                            " mm 生成；不读取管道属性。":
+                            pipeDn && pipeThickness?"已读取管道管径和隔热厚度。":
                             pipeDn?"管径来自管道；隔热厚度使用输入值。":
                             pipeThickness?"隔热厚度来自管道；管径使用所选值。":
                             "使用输入参数；点取管道后自动匹配。";
@@ -247,7 +366,7 @@ namespace SteelSectionProbe
                     }
                     case PipeClampKind.L2ColdShoe:
                     {
-                        var layout=L2ShoeCalculator.BuildLayout(L2Parameters(),isPipe,nominal,insulation);
+                        var layout=L2Plan();
                         T4ShoeCalculator.BuildBooleanLayout(layout);
                         L2SpecText.Text=CompactSpecification(layout.Dn,"保冷",layout.InsulationMm);
                         break;
@@ -275,25 +394,52 @@ namespace SteelSectionProbe
         private U3ClampPlan U3Parameters(double angle)
         {
             if(selection!=null)U3ClampCalculator.ValidateAxis(selection.AxisX,selection.AxisY,selection.AxisZ);
-            return U3ClampCalculator.Calculate(U3ClampCatalog.Rows[Clamp(U3DnCombo.SelectedIndex,0,U3ClampCatalog.Rows.Length-1)].Dn,
-                selection!=null&&selection.IsPipe,selection==null?null:selection.NominalMm,
-                selection==null?null:selection.OutsideMm,selection==null?null:selection.InsulationMm,
-                U3ItemCombo.SelectedIndex==1?"G":"A",new[]{"C1","S","S1"}[Clamp(U3MaterialCombo.SelectedIndex,0,2)],
-                Number(U3SteelText.Text,"已有钢构厚度"),Number(U3TopText.Text,"钢构顶面高差"),
-                U3MaterialCombo.SelectedIndex==2?Number(U3RubberText.Text,"EPDM厚度"):0,
-                Number(U3WallText.Text,"管壁厚度"),angle,selection==null?"":selection.PipeNumber);
+            int panel=U3ClampCatalog.Rows[Clamp(U3DnCombo.SelectedIndex,0,
+                U3ClampCatalog.Rows.Length-1)].Dn;
+            double? outside=CustomOutsideMm();
+            string item=U3ItemCombo.SelectedIndex==1?"G":"A";
+            string material=new[]{"C1","S","S1"}[Clamp(U3MaterialCombo.SelectedIndex,0,2)];
+            double steel=Number(U3SteelText.Text,"已有钢构厚度");
+            double top=Number(U3TopText.Text,"钢构顶面高差");
+            double rubber=U3MaterialCombo.SelectedIndex==2?Number(U3RubberText.Text,"EPDM厚度"):0;
+            double wall=Number(U3WallText.Text,"管壁厚度");
+            if(outside.HasValue)
+                return U3ClampCalculator.Calculate(CustomDnOrPanel(panel),false,null,outside,0,
+                    item,material,steel,top,rubber,wall,angle,selection==null?"":selection.PipeNumber);
+            return U3ClampCalculator.Calculate(panel,selection!=null&&selection.IsPipe,
+                selection==null?null:selection.NominalMm,selection==null?null:selection.OutsideMm,
+                selection==null?null:selection.InsulationMm,item,material,steel,top,rubber,wall,angle,
+                selection==null?"":selection.PipeNumber);
         }
         private A1ClampPlan A1Parameters(double angle)
-        {return A1ClampCalculator.Calculate(A1ClampCatalog.All[Clamp(A1DnCombo.SelectedIndex,0,
-            A1ClampCatalog.All.Length-1)].Dn,selection!=null&&selection.IsPipe,
-            selection==null?null:selection.NominalMm,angle,
-            selection==null?"":selection.PipeNumber,A1MaterialCodeText.Text);}
+        {
+            int panel=A1ClampCatalog.All[Clamp(A1DnCombo.SelectedIndex,0,
+                A1ClampCatalog.All.Length-1)].Dn;
+            double? outside=CustomOutsideMm();
+            if(outside.HasValue)
+                return A1ClampCalculator.Calculate(CustomDnOrPanel(panel),false,null,angle,
+                    selection==null?"":selection.PipeNumber,A1MaterialCodeText.Text,outside);
+            return A1ClampCalculator.Calculate(panel,selection!=null&&selection.IsPipe,
+                selection==null?null:selection.NominalMm,angle,
+                selection==null?"":selection.PipeNumber,A1MaterialCodeText.Text);
+        }
         private A2ClampParameters A2Parameters()
         {
             return new A2ClampParameters {
                 FallbackDn=A2ClampCatalog.All[Clamp(A2DnCombo.SelectedIndex,0,
                     A2ClampCatalog.All.Length-1)].Dn,
                 FallbackInsulationMm=Number(A2InsulationText.Text,"保温厚度"),MaterialCode=A2MaterialCodeText.Text };
+        }
+        private A2ClampPlan A2Plan()
+        {
+            var parameters=A2Parameters();
+            double? outside=CustomOutsideMm();
+            if(outside.HasValue)
+                return A2ClampCalculator.Calculate(CustomDnOrPanel(parameters.FallbackDn),
+                    parameters.FallbackInsulationMm,parameters.MaterialCode,outside);
+            bool isPipe=selection!=null&&selection.IsPipe;
+            return A2ClampCalculator.Calculate(parameters,isPipe,selection==null?null:selection.NominalMm,
+                selection==null?null:selection.InsulationMm);
         }
         private A22ClampParameters A22Parameters()
         {
@@ -311,13 +457,38 @@ namespace SteelSectionProbe
                 FallbackColdThicknessMm=Number(A24ColdText.Text,"保冷厚度"),
                 Name=A24NameText.Text };
         }
+        private A22ClampPlan A22Plan(bool four)
+        {
+            var parameters=four?A24Parameters():A22Parameters();
+            double? outside=CustomOutsideMm();
+            if(outside.HasValue)
+                return A22ClampCalculator.Calculate(CustomDnOrPanel(parameters.FallbackDn),
+                    outside.Value,parameters.FallbackColdThicknessMm,parameters.Name,four);
+            bool isPipe=selection!=null&&selection.IsPipe;
+            return A22ClampCalculator.Calculate(parameters,isPipe,selection==null?null:selection.NominalMm,
+                selection==null?null:selection.OutsideMm,selection==null?null:selection.InsulationMm,four);
+        }
+        private int E1PanelDn()
+        {
+            return E1GuideCatalog.Dns[Clamp(E1DnCombo.SelectedIndex,0,E1GuideCatalog.Dns.Length-1)];
+        }
         private int E1Dn(PipeClampSelection current)
         {
-            int panel=E1GuideCatalog.Dns[Clamp(E1DnCombo.SelectedIndex,0,
-                E1GuideCatalog.Dns.Length-1)];
+            double? outside=CustomOutsideMm();
+            if(outside.HasValue) return CustomDnOrPanel(E1PanelDn());
+            int panel=E1PanelDn();
             if(current==null || !current.IsPipe || !current.NominalMm.HasValue) return panel;
             var matched=E1GuideCatalog.MatchDn(current.NominalMm.Value);
             return matched.HasValue?matched.Value:panel;
+        }
+        private E1GuidePlan E1Plan()
+        {
+            return E1GuideCalculator.Calculate(E1Dn(selection),E1ItemKey(),
+                E1StainlessCheck.IsChecked==true,E1MaterialText.Text,
+                selection.StartX,selection.StartY,selection.StartZ,
+                selection.EndX,selection.EndY,selection.EndZ,
+                PlacementPoint(axisOffsetMm)[0],PlacementPoint(axisOffsetMm)[1],PlacementPoint(axisOffsetMm)[2],
+                selection.PipeNumber,selection.ElementId,selection.IsAuxiliaryLine,CustomOutsideMm());
         }
         private string E1ItemKey()
         { return E1ItemCombo.SelectedIndex<=0?null:E1ItemCombo.SelectedItem as string; }
@@ -332,6 +503,18 @@ namespace SteelSectionProbe
                 ExistingWidthMm=Number(K1WidthText.Text,"底部已有钢构宽度 W"),
                 Material=K1MaterialText.Text };
         }
+        private K1LimitPlan K1Plan()
+        {
+            var parameters=K1Parameters();
+            double? outside=CustomOutsideMm();
+            if(outside.HasValue)
+            {
+                parameters.Dn=CustomDnOrPanel(parameters.Dn);
+                return K1LimitCalculator.Calculate(parameters,false,null,outside);
+            }
+            bool isPipe=selection!=null&&selection.IsPipe;
+            return K1LimitCalculator.Calculate(parameters,isPipe,selection==null?null:selection.NominalMm);
+        }
         private T4ShoeParameters T4Parameters()
         {
             return new T4ShoeParameters {
@@ -344,6 +527,19 @@ namespace SteelSectionProbe
                 BuildPipe=T4PipeCheck.IsChecked==true,
                 BuildInsulation=T4InsulationCheck.IsChecked==true };
         }
+        private T4ShoeLayout T4Plan()
+        {
+            var parameters=T4Parameters();
+            double? outside=CustomOutsideMm();
+            if(outside.HasValue)
+            {
+                parameters.Dn=CustomDnOrPanel(parameters.Dn);
+                return T4ShoeCalculator.BuildLayout(parameters,false,null,null,outside);
+            }
+            bool isPipe=selection!=null&&selection.IsPipe;
+            return T4ShoeCalculator.BuildLayout(parameters,isPipe,
+                selection==null?null:selection.NominalMm,selection==null?null:selection.InsulationMm);
+        }
         private L2ShoeParameters L2Parameters()
         {
             return new L2ShoeParameters {
@@ -352,6 +548,19 @@ namespace SteelSectionProbe
                 ColdMm=Number(L2ColdText.Text,"保冷厚度"),FCode=L2FCodeText.Text,
                 BuildPipe=L2PipeCheck.IsChecked==true,
                 BuildInsulation=L2InsulationCheck.IsChecked==true };
+        }
+        private T4ShoeLayout L2Plan()
+        {
+            var parameters=L2Parameters();
+            double? outside=CustomOutsideMm();
+            if(outside.HasValue)
+            {
+                parameters.Dn=CustomDnOrPanel(parameters.Dn);
+                return L2ShoeCalculator.BuildLayout(parameters,false,null,null,outside);
+            }
+            bool isPipe=selection!=null&&selection.IsPipe;
+            return L2ShoeCalculator.BuildLayout(parameters,isPipe,
+                selection==null?null:selection.NominalMm,selection==null?null:selection.InsulationMm);
         }
 
         /// <summary>说明本次尺寸的来源：按管道信息（并列出读到的值）还是按面板参数。</summary>
@@ -414,7 +623,9 @@ namespace SteelSectionProbe
                     T4Pipe=T4PipeCheck.IsChecked==true,
                     T4InsulationBuild=T4InsulationCheck.IsChecked==true,
                     L2Pipe=L2PipeCheck.IsChecked==true,
-                    L2InsulationBuild=L2InsulationCheck.IsChecked==true });
+                    L2InsulationBuild=L2InsulationCheck.IsChecked==true,
+                    CustomOutside=CustomOutsideCheck.IsChecked==true,
+                    CustomOutsideMm=CustomOutsideMm() });
             }
             catch { }
         }
@@ -430,6 +641,8 @@ namespace SteelSectionProbe
             PreviewText.Text="尚未选取源元素。";
             ResetAuxiliaryLineOption();
             UpdatePanelVisibility();
+            if(CustomOutsideCheck.IsChecked==true) SyncCustomDn();
+            UpdateOutsideControls();
             RefreshSpecification();
             SaveLastChoice();
         }
@@ -502,6 +715,7 @@ namespace SteelSectionProbe
         private void Regenerate()
         {
             if(selection==null) return;
+            bool customOutside=CustomOutsideMm().HasValue;
             PreviewUpdateHint.Set(UpdateButton,true);
             try
             {
@@ -527,12 +741,7 @@ namespace SteelSectionProbe
                 }
                 else if(kind==PipeClampKind.E1Guide)
                 {
-                    var plan=E1GuideCalculator.Calculate(E1Dn(selection),E1ItemKey(),
-                        E1StainlessCheck.IsChecked==true,E1MaterialText.Text,
-                        selection.StartX,selection.StartY,selection.StartZ,
-                        selection.EndX,selection.EndY,selection.EndZ,
-                        PlacementPoint(axisOffsetMm)[0],PlacementPoint(axisOffsetMm)[1],PlacementPoint(axisOffsetMm)[2],
-                        selection.PipeNumber,selection.ElementId,selection.IsAuxiliaryLine);
+                    var plan=E1Plan();
                     preview.ShowE1(plan);
                     // 参考文件里的直线不参与"删除辅助线"：它的 ID 属于参考文件的 ID 空间，
                     // 在活动模型里删不掉，只能由用户在源文件里处理。
@@ -546,37 +755,32 @@ namespace SteelSectionProbe
                     Frame(selection,out center,out axis);
                     if(kind==PipeClampKind.A2StandardTwoBolt)
                     {
-                        var plan=A2ClampCalculator.Calculate(A2Parameters(),selection.IsPipe,
-                            selection.NominalMm,selection.InsulationMm);
+                        var plan=A2Plan();
                         preview.ShowA2(plan,center,axis);
                         PreviewText.Text="预览："+plan.AssemblyTag;
                     }
                     else if(kind==PipeClampKind.A22ColdTwoBolt)
                     {
-                        var plan=A22ClampCalculator.Calculate(A22Parameters(),selection.IsPipe,
-                            selection.NominalMm,selection.OutsideMm,selection.InsulationMm);
+                        var plan=A22Plan(false);
                         preview.ShowA22(plan,center,axis);
                         PreviewText.Text="预览："+plan.Number;
                     }
                     else if(kind==PipeClampKind.A24ColdFourBolt)
                     {
-                        var plan=A22ClampCalculator.Calculate(A24Parameters(),selection.IsPipe,
-                            selection.NominalMm,selection.OutsideMm,selection.InsulationMm,true);
+                        var plan=A22Plan(true);
                         preview.ShowA24(plan,center,axis);
                         PreviewText.Text="预览："+plan.Number;
                     }
                     else if(kind==PipeClampKind.K1Limit)
                     {
-                        var plan=K1LimitCalculator.Calculate(K1Parameters(),selection.IsPipe,
-                            selection.NominalMm);
+                        var plan=K1Plan();
                         preview.ShowK1(plan,center,axis);
                         PreviewText.Text="预览："+plan.Number;
                     }
                     else if(kind==PipeClampKind.L2ColdShoe)
                     {
                         var parameters=L2Parameters();
-                        var layout=L2ShoeCalculator.BuildLayout(parameters,selection.IsPipe,
-                            selection.NominalMm,selection.InsulationMm);
+                        var layout=L2Plan();
                         var boolean=T4ShoeCalculator.BuildBooleanLayout(layout);
                         preview.ShowL2(layout,boolean,center,axis,parameters.BuildPipe,
                             parameters.BuildInsulation);
@@ -585,8 +789,7 @@ namespace SteelSectionProbe
                     else
                     {
                         var parameters=T4Parameters();
-                        var layout=T4ShoeCalculator.BuildLayout(parameters,selection.IsPipe,
-                            selection.NominalMm,selection.InsulationMm);
+                        var layout=T4Plan();
                         var boolean=T4ShoeCalculator.BuildBooleanLayout(layout);
                         preview.ShowT4(layout,boolean,center,axis,parameters.BuildPipe,
                             parameters.BuildInsulation);
@@ -595,10 +798,13 @@ namespace SteelSectionProbe
                 }
                 if(selection!=null && !string.IsNullOrEmpty(selection.AxisNote))
                     PreviewText.ToolTip=selection.AxisNote;
+                preview.SetOutsideOverride(customOutside);
                 preview.BindSource(selection);
                 UpdatePositionReadout();
                 ConfirmButton.IsEnabled=true;PreviewUpdateHint.Set(UpdateButton,false);
-                Status(selection.IsPipe&&!selection.IsFromReference?
+                Status(customOutside?
+                    "管夹预览已生成；按所选外径生成，确定后写入材料清单并关联管道供轴测图提取。":
+                    selection.IsPipe&&!selection.IsFromReference?
                     "管夹预览已生成；确定后写入材料清单，并关联管道供轴测图提取。":
                     "管夹预览已生成；辅助线或参考来源仅写入本地材料清单，不建立轴测图关联。",false);
             }

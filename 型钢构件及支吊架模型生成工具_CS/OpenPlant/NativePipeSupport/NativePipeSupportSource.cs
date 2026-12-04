@@ -24,6 +24,16 @@ namespace SteelSectionProbe
         internal static IECInstance Resolve(PipeClampSelection source, double[] pointMm, int dn,
             Func<double, int?> matchDn)
         {
+            return Resolve(source, pointMm, dn, matchDn, false);
+        }
+
+        /// <param name="customDn">
+        /// 用户按外径手动选择构件 DN 时置 true：不再要求管道本身能读出公称直径，
+        /// 也不再用管道 DN 复核构件 DN；管道身份、轴段、外径和保温在预览后变化仍会拒绝。
+        /// </param>
+        internal static IECInstance Resolve(PipeClampSelection source, double[] pointMm, int dn,
+            Func<double, int?> matchDn, bool customDn)
+        {
             if (!Eligible(source) || string.IsNullOrEmpty(source.NativePipeInstanceId))
                 throw new InvalidOperationException("无法确定活动模型原生管道身份，请重新点取。");
             if (source.NativeModelToken != NativeSupportElements.ActiveModelToken())
@@ -45,19 +55,27 @@ namespace SteelSectionProbe
                 NativeSupportData.Finite(before[i]); NativeSupportData.Finite(after[i]);
                 if (Math.Abs(before[i] - after[i]) > .01) throw new InvalidOperationException("预览后管轴已改变，请重新点取并生成预览。");
             }
-            if (!current.NominalMm.HasValue)
-                throw new InvalidOperationException("当前管道没有可读取的公称直径，不能建立出图关系。");
-            NativeSupportData.Finite(current.NominalMm.Value);
-            if (!source.NominalMm.HasValue ||
-                Math.Abs(source.NominalMm.Value - current.NominalMm.Value) > .01)
-                throw new InvalidOperationException("预览后管道公称直径已改变，请重新点取并生成预览。");
-            int? matched = matchDn == null ? null : matchDn(current.NominalMm.Value);
-            bool sameDn = matched.HasValue
-                ? matched.Value == dn
-                : Math.Abs(current.NominalMm.Value - dn) <= .5;
-            if (!sameDn)
-                throw new InvalidOperationException("构件DN" + dn + "与当前管道公称直径 " +
-                    current.NominalMm.Value + " mm 不匹配，不能建立出图关系。");
+            if (customDn)
+            {
+                // 用户按外径手动选 DN：管道没有公称直径也可以建立关系，外径/保温稳定性在下面继续核对。
+                if (current.NominalMm.HasValue) NativeSupportData.Finite(current.NominalMm.Value);
+            }
+            else
+            {
+                if (!current.NominalMm.HasValue)
+                    throw new InvalidOperationException("当前管道没有可读取的公称直径，不能建立出图关系。");
+                NativeSupportData.Finite(current.NominalMm.Value);
+                if (!source.NominalMm.HasValue ||
+                    Math.Abs(source.NominalMm.Value - current.NominalMm.Value) > .01)
+                    throw new InvalidOperationException("预览后管道公称直径已改变，请重新点取并生成预览。");
+                int? matched = matchDn == null ? null : matchDn(current.NominalMm.Value);
+                bool sameDn = matched.HasValue
+                    ? matched.Value == dn
+                    : Math.Abs(current.NominalMm.Value - dn) <= .5;
+                if (!sameDn)
+                    throw new InvalidOperationException("构件DN" + dn + "与当前管道公称直径 " +
+                        current.NominalMm.Value + " mm 不匹配，不能建立出图关系。");
+            }
             if (source.OutsideMm != current.OutsideMm || source.InsulationMm != current.InsulationMm)
                 throw new InvalidOperationException("预览后管道外径或保温已改变，请重新点取。");
             double dx = current.AxisX, dy = current.AxisY, dz = current.AxisZ;

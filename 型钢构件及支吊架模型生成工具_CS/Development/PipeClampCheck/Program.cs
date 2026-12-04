@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 namespace SteelSectionProbe
 {
     /// <summary>
@@ -23,6 +24,7 @@ namespace SteelSectionProbe
         private static void Main()
         {
             CheckCatalog();
+            CheckCustomOutside();
             CheckA1();
             CheckU3();
             CheckA2();
@@ -165,6 +167,64 @@ namespace SteelSectionProbe
             for(int i=0;i<types.Length;i++)
                 for(int j=i+1;j<types.Length;j++)
                     Check(types[i].SupportCode!=types[j].SupportCode,"管夹 SupportCode 重复");
+        }
+
+        private static void CheckCustomOutside()
+        {
+            Check(PipeClampCatalog.OutsideChoices.Contains(63.0)&&
+                PipeClampCatalog.OutsideChoices.Contains(90.0)&&
+                PipeClampCatalog.OutsideChoices.Contains(110.0),"按外径选择的下拉项含常见塑料管外径");
+            for(int i=1;i<PipeClampCatalog.OutsideChoices.Length;i++)
+                Check(PipeClampCatalog.OutsideChoices[i]>PipeClampCatalog.OutsideChoices[i-1],"外径下拉项升序且不重复");
+            Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.E1Guide,63).Value,50,"63 mm 按钢管外径落到 DN50");
+            Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.E1Guide,90).Value,80,"90 mm 落到 DN80");
+            Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.E1Guide,110).Value,100,"110 mm 落到 DN100");
+            Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.A1UBolt,110).Value,100,"A1 110 mm 落到 DN100");
+            Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.A2StandardTwoBolt,90).Value,80,"A2 90 mm 落到 DN80");
+            Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.A2StandardTwoBolt,558.8).Value,550,"A2 550 mm 规格按 A1 外径表匹配");
+            Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.A22ColdTwoBolt,110).Value,100,"A22 110 mm 落到 DN100");
+            Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.K1Limit,63).Value,50,"K1 63 mm 落到 DN50");
+            Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.T4Insulated,63).Value,50,"T4 63 mm 落到 DN50");
+            Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.L2ColdShoe,90).Value,80,"L2 90 mm 落到 DN80");
+            Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.U3BearingUBolt,63).Value,50,"U3 63 mm 落到 DN50");
+            Check(!PipeClampCatalog.MatchDnByOutside(PipeClampKind.T4Insulated,2000).HasValue,"外径远超规格时拒绝匹配");
+
+            var a1=A1ClampCalculator.Calculate(50,false,null,0,"","C1",63);
+            Equal(a1.Row.Dn,50,"A1 按外径保留所选 DN50");
+            Near(a1.Row.OutsideMm,63,.001,"A1 外径覆盖");
+            Equal(a1.Row.C,79,"A1 按外径 63 生成两腿中心距");
+            Equal(a1.Row.B,69,"A1 B 保持 C−螺栓直径");
+            Equal(a1.AssemblyTag,"A1-DN50-C1","A1 编号只取 DN/材料");
+
+            var a2=A2ClampCalculator.Calculate(50,0,"C1",63);
+            Near(a2.InnerDiameterMm,65.7,.001,"A2 内孔按实际外径加原表净隙");
+
+            var e1=E1GuideCalculator.Calculate(50,"A",false,"Q235B",0,0,0,1000,0,0,500,0,0,"",1,false,63);
+            Near(e1.OutsideMm,63,.001,"E1 外径覆盖");
+            Near(e1.HeightMm,50,.001,"E1 高度按实际外径");
+            Near(e1.FaceMm,34.5,.001,"E1 离管面按实际外径");
+
+            var k1=K1LimitCalculator.Calculate(50,"A",100,"Q235B",63);
+            Near(k1.OutsideMm,63,.001,"K1 外径覆盖");
+
+            var t4=T4ShoeCalculator.BuildLayout(new T4ShoeParameters{Dn=50,InsulationMm=60,
+                LengthMm=300,Name="T4",TemperatureCode="A",MaterialCode="C1",FCode=""},false,null,null,63);
+            Near(t4.OutsideMm,63,.001,"T4 外径覆盖");
+            Near(t4.PipeRadiusMm,31.5,.001,"T4 管半径按实际外径");
+
+            var l2=L2ShoeCalculator.BuildLayout(new L2ShoeParameters{Dn=50,ColdMm=50,FCode=""},
+                false,null,null,63);
+            Near(l2.OutsideMm,63,.001,"L2 外径覆盖");
+
+            var a22=A22ClampCalculator.Calculate(50,63,50,"A22");
+            Near(a22.PipeOutsideMm,63,.001,"A22 外径覆盖");
+
+            var u3=U3ClampCalculator.Calculate(50,false,null,63,0,"G","C1",10,25,0,6,0,"");
+            Near(u3.Clamp.Row.OutsideMm,63,.001,"U3 外径覆盖到 A1 管卡");
+            Near(u3.Clamp.LegSpacingMm.Value,79,.001,"U3 两腿中心距按实际外径");
+
+            foreach(var bad in new[]{0.0,-1.0,double.NaN,double.PositiveInfinity})
+                Reject(()=>A1ClampCalculator.Calculate(50,false,null,0,"","C1",bad),"非法外径拒绝");
         }
 
         private static void CheckA1()

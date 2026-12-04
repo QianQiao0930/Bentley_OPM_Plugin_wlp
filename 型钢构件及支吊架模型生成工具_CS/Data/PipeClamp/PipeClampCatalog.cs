@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace SteelSectionProbe
@@ -111,6 +112,75 @@ namespace SteelSectionProbe
         }
 
         internal static PipeClampType Default { get { return Types[0]; } }
+
+        /// <summary>
+        /// “按外径选择管夹”下拉项：标准钢管外径 ∪ 常见塑料管外径。
+        /// 勾选后不再读取管道外径，DN 按最接近的钢管外径匹配。
+        /// </summary>
+        private static readonly double[] PlasticOutsideChoices=
+            {63,75,90,110,125,160,200,225,250,280,315,355,400,450,500,560,630,710,800};
+        internal static readonly double[] OutsideChoices=BuildOutsideChoices();
+        private static double[] BuildOutsideChoices()
+        {
+            return E1GuideCatalog.OutsideValues.Concat(PlasticOutsideChoices)
+                .Distinct().OrderBy(x=>x).ToArray();
+        }
+
+        /// <summary>
+        /// 按外径匹配当前管夹类型可用的 DN：比较各规格的钢管外径，取最接近的一档。
+        /// 偏差超过 max(10 mm, 外径×10%) 时返回 null，避免把 DN600 硬套到 DN900 的外径上。
+        /// </summary>
+        internal static double SteelOutside(int dn)
+        {
+            var row=A1ClampCatalog.All.FirstOrDefault(x=>x.Dn==dn);
+            return row!=null?row.OutsideMm:E1GuideCatalog.Outside(dn);
+        }
+
+        internal static int? MatchDnByOutside(PipeClampKind kind,double outsideMm)
+        {
+            if(double.IsNaN(outsideMm) || double.IsInfinity(outsideMm) || outsideMm<=0.0) return null;
+            List<KeyValuePair<int,double>> candidates=new List<KeyValuePair<int,double>>();
+            switch(kind)
+            {
+                case PipeClampKind.A1UBolt:
+                    foreach(var row in A1ClampCatalog.All) candidates.Add(new KeyValuePair<int,double>(row.Dn,row.OutsideMm));
+                    break;
+                case PipeClampKind.U3BearingUBolt:
+                    foreach(var row in U3ClampCatalog.Rows) candidates.Add(new KeyValuePair<int,double>(row.Dn,row.OutsideMm));
+                    break;
+                case PipeClampKind.A2StandardTwoBolt:
+                    foreach(var row in A2ClampCatalog.All)
+                        candidates.Add(new KeyValuePair<int,double>(row.Dn,SteelOutside(row.Dn)));
+                    break;
+                case PipeClampKind.A22ColdTwoBolt:
+                case PipeClampKind.A24ColdFourBolt:
+                case PipeClampKind.E1Guide:
+                    for(int i=0;i<E1GuideCatalog.Dns.Length;i++)
+                        candidates.Add(new KeyValuePair<int,double>(E1GuideCatalog.Dns[i],E1GuideCatalog.Outside(E1GuideCatalog.Dns[i])));
+                    break;
+                case PipeClampKind.K1Limit:
+                    foreach(int dn in K1LimitCatalog.DnChoices)
+                        candidates.Add(new KeyValuePair<int,double>(dn,K1LimitCatalog.Od(dn)));
+                    break;
+                case PipeClampKind.T4Insulated:
+                    foreach(int dn in T4ShoeCatalog.DnChoices)
+                        candidates.Add(new KeyValuePair<int,double>(dn,T4ShoeCatalog.Require(dn).OutsideMm));
+                    break;
+                case PipeClampKind.L2ColdShoe:
+                    foreach(int dn in L2ShoeCatalog.DnChoices)
+                        candidates.Add(new KeyValuePair<int,double>(dn,T4ShoeCatalog.Require(dn).OutsideMm));
+                    break;
+                default: return null;
+            }
+            int best=0;
+            double error=double.MaxValue;
+            foreach(var candidate in candidates)
+            {
+                double difference=Math.Abs(candidate.Value-outsideMm);
+                if(difference<error) { error=difference; best=candidate.Key; }
+            }
+            return best>0 && error<=Math.Max(10.0,outsideMm*0.10)?(int?)best:null;
+        }
 
         /// <summary>
         /// 按管夹类型把管道原始公称直径匹配成实际采用的 DN，必须与各 Calculator 的选型规则一致。

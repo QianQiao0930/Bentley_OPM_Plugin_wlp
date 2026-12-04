@@ -6,10 +6,12 @@ namespace SteelSectionProbe
     internal static class A1ClampCalculator
     {
         internal static A1ClampPlan Calculate(int fallbackDn,bool isPipe,double? nominal,
-            double angleDeg,string pipeNumber,string materialCode=PipeClampNumbering.DefaultMaterialCode)
+            double angleDeg,string pipeNumber,string materialCode=PipeClampNumbering.DefaultMaterialCode,
+            double? outsideMm=null)
         {
             int dn=isPipe?A1ClampCatalog.MatchDn(nominal)??fallbackDn:fallbackDn;
             var row=A1ClampCatalog.Require(dn);
+            if(outsideMm.HasValue) row=A1ClampCatalog.WithOutside(row,outsideMm.Value);
             string material=PipeClampNumbering.NormalizeMaterialCode(materialCode);
             if(double.IsNaN(angleDeg)||double.IsInfinity(angleDeg))
                 throw new InvalidOperationException("开口角度无效。");

@@ -36,7 +36,7 @@ namespace SteelSectionProbe
         /// 点选普通直线时**完全用面板值** —— 对应 Python 的 <c>_resolve_source</c>。
         /// </summary>
         internal static T4ShoeLayout BuildLayout(T4ShoeParameters parameters,bool isPipe,
-            double? nominalMm,double? insulationMm)
+            double? nominalMm,double? insulationMm,double? outsideMm=null)
         {
             if(parameters==null) throw new ArgumentNullException("parameters");
             int dn=parameters.Dn;
@@ -68,7 +68,14 @@ namespace SteelSectionProbe
                 throw new InvalidOperationException("管托长 L="+F1(shoeLength)+
                     " mm 过小，要求 ≥ "+F1(T4ShoeCatalog.MinShoeLengthMm)+" mm。");
 
-            double pipeRadius=row.OutsideMm/2.0;
+            double pipeOutside=row.OutsideMm;
+            if(outsideMm.HasValue)
+            {
+                if(double.IsNaN(outsideMm.Value) || double.IsInfinity(outsideMm.Value) || outsideMm.Value<=0.0)
+                    throw new InvalidOperationException("管夹外径必须是大于 0 的有限数字（mm）。");
+                pipeOutside=outsideMm.Value;
+            }
+            double pipeRadius=pipeOutside/2.0;
             double insulationRadius=pipeRadius+insulation;
             double insulationOd=2.0*insulationRadius;
             double clampOuterRadius=insulationRadius+row.T3Mm;
@@ -77,7 +84,7 @@ namespace SteelSectionProbe
             double baseTopZ=shoeBottomZ+row.T1Mm;
 
             var layout=new T4ShoeLayout {
-                Dn=row.Dn,Nps=row.Nps,OutsideMm=row.OutsideMm,PipeRadiusMm=pipeRadius,
+                Dn=row.Dn,Nps=row.Nps,OutsideMm=pipeOutside,PipeRadiusMm=pipeRadius,
                 InsulationMm=insulation,InsulationRadiusMm=insulationRadius,
                 InsulationOdMm=insulationOd,
                 T1Mm=row.T1Mm,T2Mm=row.T2Mm,T3Mm=row.T3Mm,

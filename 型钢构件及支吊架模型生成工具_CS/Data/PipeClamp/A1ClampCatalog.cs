@@ -55,6 +55,24 @@ namespace SteelSectionProbe
         };
         internal static A1ClampRow Require(int dn)
         {var row=All.FirstOrDefault(x=>x.Dn==dn);if(row==null)throw new InvalidOperationException("A1 表 1 没有 DN"+dn);return row;}
+
+        /// <summary>
+        /// 按指定管道外径克隆一行：C 取“外径 + 螺栓直径 + 两侧各 3 mm 净隙”，
+        /// B 保持 C−螺栓直径的原表关系，D/E/材料等级不变。用于塑料管等外径与钢管不同的场合。
+        /// </summary>
+        internal static A1ClampRow WithOutside(A1ClampRow row,double outsideMm)
+        {
+            if(row==null) throw new ArgumentNullException("row");
+            if(double.IsNaN(outsideMm) || double.IsInfinity(outsideMm) || outsideMm<=0.0)
+                throw new InvalidOperationException("管夹外径必须是大于 0 的有限数字（mm）。");
+            int c=(int)Math.Round(outsideMm+row.Bolt+6.0,MidpointRounding.AwayFromZero);
+            if(c<=row.Bolt)
+                throw new InvalidOperationException("管夹外径过小，无法形成 U 型螺栓开口。");
+            return new A1ClampRow {
+                Dn=row.Dn,B=c-row.Bolt,C=c,D=row.D,E=row.E,Bolt=row.Bolt,
+                OutsideMm=outsideMm,AxialKn=row.AxialKn,LateralKn=row.LateralKn,
+                WeightKg=row.WeightKg,Nps=row.Nps };
+        }
         internal static int? MatchDn(double? nominal)
         {
             if(!nominal.HasValue||nominal.Value<=0||double.IsNaN(nominal.Value))return null;
