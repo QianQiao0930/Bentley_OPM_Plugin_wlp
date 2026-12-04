@@ -72,6 +72,38 @@ internal static class Program
         Reject(()=>WallLadderSelection.FromPoints(new[]{new WallLadderPoint(0,0,0),new WallLadderPoint(0,0,double.NaN)}));
         PreviewChecks.Run(Check);
         BuilderChecks.Run(Check);
+        CheckSideAccess();
+    }
+    private static void CheckSideAccess()
+    {
+        const double height=3000;
+        var front=WallLadderCalculator.Calculate(height,new WallLadderParameters());
+        var right=WallLadderCalculator.Calculate(height,new WallLadderParameters{Access=WallLadderAccess.Right});
+        var left=WallLadderCalculator.Calculate(height,new WallLadderParameters{Access=WallLadderAccess.Left});
+        Levels(right.HoopLevels,front.HoopLevels,"same hoop elevations");
+        int lowerHoops=front.HoopLevels.Length-1;
+        var rightTop=right.CageParts.Where(p=>p.Spatial).ToArray();
+        var leftTop=left.CageParts.Where(p=>p.Spatial).ToArray();
+        Check(rightTop.Length==2&&leftTop.Length==2,"two platform rails");
+        Check(rightTop.Sum(p=>p.Path.Count(s=>s.IsArc))==1,"retain one R355 quarter circle");
+        for(int i=0;i<2;i++)
+        {
+            var path=rightTop[i].Path;
+            Equal(path[0].Start.Z,height,"rail returns to platform elevation");
+            Equal(path[0].Start.Y,1055,"right rail reaches side platform");
+            for(int j=0;j<path.Length;j++)
+            {
+                var a=path[j];
+                var b=leftTop[i].Path[j];
+                Point(b.Start,new[]{a.Start.X,-a.Start.Y,a.Start.Z},"mirrored rail start");
+                Point(b.End,new[]{a.End.X,-a.End.Y,a.End.Z},"mirrored rail end");
+                if(a.IsArc)Point(b.Middle,new[]{a.Middle.X,-a.Middle.Y,a.Middle.Z},"mirrored true arc");
+                if(j>0)Equal((a.Start-path[j-1].End).Length,0,"continuous side rail");
+            }
+        }
+        var rightBars=right.CageParts.Where(p=>p.Kind==WallLadderPartKind.Box).ToArray();
+        Check(rightBars.Length==11*(lowerHoops-1)+6,"only the upper opening loses bars");
+        Check(rightBars.Skip(11*(lowerHoops-1)).All(p=>p.Center.Y<=1e-8),"right opening clear of upper bars");
     }
     private static void Levels(double[] a,double[] b,string label){Check(a.Length==b.Length,label+" count");for(int i=0;i<a.Length;i++)Equal(a[i],b[i],label);}
     private static void Part(WallLadderPart p,ReferencePart r)

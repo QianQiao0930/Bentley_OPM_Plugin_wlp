@@ -66,7 +66,12 @@ namespace SteelSectionProbe
                 WallLadderPoint width,thickness;
                 if(part.Spatial)
                 {
-                    thickness=Math.Abs(tangent.Z)>.999?new WallLadderPoint(0,1,0):new WallLadderPoint(tangent.Y,-tangent.X,0).Unit();
+                    if(Math.Abs(tangent.Z)>.999)
+                    {
+                        var rail=segments[1].End-segments[1].Start;
+                        thickness=new WallLadderPoint(-rail.Y,rail.X,0).Unit();
+                    }
+                    else thickness=new WallLadderPoint(tangent.Y,-tangent.X,0).Unit();
                     width=WallLadderPoint.Cross(thickness,tangent).Unit();
                 }
                 else {width=new WallLadderPoint(0,0,1);thickness=new WallLadderPoint(tangent.Y,-tangent.X,0).Unit();}

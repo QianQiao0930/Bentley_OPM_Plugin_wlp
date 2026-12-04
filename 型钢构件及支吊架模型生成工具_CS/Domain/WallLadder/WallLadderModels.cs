@@ -1,10 +1,13 @@
 using System;
 namespace SteelSectionProbe
 {
+    internal enum WallLadderAccess { Front, Left, Right }
+
     internal sealed class WallLadderParameters
     {
         internal double WidthMm = 400, StandoffMm = 220, FirstRungMm = 400, BracketSpacingMm = 1500, HeadingDegrees;
         internal bool CageEnabled = true;
+        internal WallLadderAccess Access;
     }
     /// <summary>局部毫米坐标：X出梯，Y梯宽，Z向上。</summary>
     internal struct WallLadderPoint

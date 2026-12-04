@@ -15,7 +15,7 @@ namespace SteelSectionProbe
             if(p.CageEnabled&&(p.WidthMm<=120||p.WidthMm>=830||p.StandoffMm<=105))
                 throw new InvalidOperationException("护笼需120<梯宽<830 mm，立柱距墙大于105 mm，避免端头回环退化。");
             return new WallLadderParameters { WidthMm=p.WidthMm,StandoffMm=p.StandoffMm,FirstRungMm=p.FirstRungMm,
-                BracketSpacingMm=p.BracketSpacingMm,HeadingDegrees=p.HeadingDegrees%360,CageEnabled=p.CageEnabled };
+                BracketSpacingMm=p.BracketSpacingMm,HeadingDegrees=p.HeadingDegrees%360,CageEnabled=p.CageEnabled,Access=p.Access };
         }
         internal static WallLadderPlan Calculate(double height,WallLadderParameters input)
         {
@@ -66,12 +66,16 @@ namespace SteelSectionProbe
             while(next<top-1e-9){levels.Add(next);next+=1500;}levels.Add(top);
             var parts=new List<WallLadderPart>();
             for(int i=0;i<levels.Count-1;i++)parts.Add(new WallLadderPart { Kind=WallLadderPartKind.Sweep,Path=HoopPath(p,levels[i]),Size=new WallLadderPoint(50,5,0) });
-            parts.Add(new WallLadderPart { Kind=WallLadderPartKind.Sweep,Path=TopPath(p,plan.HeightMm),Size=new WallLadderPoint(50,5,0),Spatial=true });
+            double openingSide=p.Access==WallLadderAccess.Right?1:p.Access==WallLadderAccess.Left?-1:0;
+            var topPaths=openingSide==0?new[]{TopPath(p,plan.HeightMm)}:SideTopPaths(p,plan.HeightMm,openingSide);
+            foreach(var topPath in topPaths)
+                parts.Add(new WallLadderPart { Kind=WallLadderPartKind.Sweep,Path=topPath,Size=new WallLadderPoint(50,5,0),Spatial=true });
             var path=HoopPath(p,0); var outer=path.Skip(3).Take(4).ToArray(); double total=outer.Sum(Length);
             var stations=new WallLadderPoint[11]; var tangents=new WallLadderPoint[11];
             for(int i=0;i<11;i++) PointAt(outer,total*(i+.5)/11,out stations[i],out tangents[i]);
             for(int h=0;h<levels.Count-1;h++)for(int i=0;i<11;i++)
             {
+                if(h==levels.Count-2&&openingSide*stations[i].Y>1e-8)continue;
                 var tangent=tangents[i]; var radial=new WallLadderPoint(tangent.Y,-tangent.X,0);
                 var center=stations[i]+radial*5+Z*((levels[h]+levels[h+1])/2);
                 parts.Add(Box(center,radial,tangent,Z,new WallLadderPoint(5,30,levels[h+1]-levels[h])));
@@ -94,6 +98,38 @@ namespace SteelSectionProbe
             var f=new WallLadderPoint(c,355,ring);var g=new WallLadderPoint(h,355,ring);var j=new WallLadderPoint(-700,355,z);var k=new WallLadderPoint(-700,355,height);
             return new[]{WallLadderSegment.Line(a,b),WallLadderSegment.Line(b,d),WallLadderSegment.Line(d,e),WallLadderSegment.Arc(c,ring,-90,0),WallLadderSegment.Arc(c,ring,0,90),
                 WallLadderSegment.Line(f,g),WallLadderSegment.Line(g,j),WallLadderSegment.Line(j,k)};
+        }
+        private static WallLadderSegment[][] SideTopPaths(WallLadderParameters p,double height,double side)
+        {
+            // Facing the wall (-X), the climber's right is +Y.
+            double ringZ=height+WallLadderCatalog.TopExtensionMm-WallLadderCatalog.HoopWidthMm/2;
+            double wallReturn=p.StandoffMm-WallLadderCatalog.HookInwardMm;
+            double radius=WallLadderCatalog.CageRadiusMm;
+            double railEnd=radius+WallLadderCatalog.SideRailExtensionMm;
+            double halfWidth=p.WidthMm/2;
+            double tab=halfWidth-WallLadderCatalog.TabInwardMm;
+            double arcCenter=p.StandoffMm+WallLadderCatalog.StraightOffsetMm;
+            var arc=WallLadderSegment.Arc(arcCenter,ringZ,0,-90*side);
+
+            WallLadderPoint At(double x,double y) => new WallLadderPoint(x,y*side,ringZ);
+            WallLadderSegment Drop(WallLadderPoint railTop) =>
+                WallLadderSegment.Line(new WallLadderPoint(railTop.X,railTop.Y,height),railTop);
+
+            var innerEnd=At(wallReturn,railEnd);
+            var innerReturn=At(wallReturn,tab);
+            var innerTab=At(p.StandoffMm,tab);
+            var outerEnd=At(arcCenter+radius,railEnd);
+            var outerReturn=At(wallReturn,-radius);
+            var outerCorner=At(wallReturn,-tab);
+            var outerTab=At(p.StandoffMm,-tab);
+            return new[]
+            {
+                new[]{Drop(innerEnd),WallLadderSegment.Line(innerEnd,innerReturn),WallLadderSegment.Line(innerReturn,innerTab),
+                    WallLadderSegment.Line(innerTab,At(p.StandoffMm,halfWidth))},
+                new[]{Drop(outerEnd),WallLadderSegment.Line(outerEnd,arc.Start),arc,WallLadderSegment.Line(arc.End,outerReturn),
+                    WallLadderSegment.Line(outerReturn,outerCorner),WallLadderSegment.Line(outerCorner,outerTab),
+                    WallLadderSegment.Line(outerTab,At(p.StandoffMm,-halfWidth))}
+            };
         }
         private static double Length(WallLadderSegment s) { return s.IsArc?s.RadiusMm*Math.PI/2:(s.End-s.Start).Length; }
         private static void PointAt(WallLadderSegment[] path,double distance,out WallLadderPoint at,out WallLadderPoint tangent)

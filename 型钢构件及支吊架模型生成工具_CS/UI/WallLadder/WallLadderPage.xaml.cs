@@ -9,7 +9,7 @@ namespace SteelSectionProbe
     internal partial class WallLadderPage : UserControl,IWorkspacePage
     {
         private readonly WallLadderPreviewSession preview=new WallLadderPreviewSession();
-        private readonly string[] fields={"WidthText","StandoffText","FirstRungText","BracketSpacingText","HeadingText","CageCheck"};
+        private readonly string[] fields={"WidthText","StandoffText","FirstRungText","BracketSpacingText","HeadingText","AccessCombo","CageCheck"};
         private WallLadderSelection selection;
         private bool ready,active;
         private int revision;
@@ -34,7 +34,8 @@ namespace SteelSectionProbe
         private WallLadderParameters Parameters()
         {
             return WallLadderCalculator.Snapshot(new WallLadderParameters { WidthMm=Number(WidthText,"梯宽"),StandoffMm=Number(StandoffText,"距墙"),FirstRungMm=Number(FirstRungText,"最低横担离地"),
-                BracketSpacingMm=Number(BracketSpacingText,"支架间距"),HeadingDegrees=Number(HeadingText,"出梯方向角"),CageEnabled=CageCheck.IsChecked==true });
+                BracketSpacingMm=Number(BracketSpacingText,"支架间距"),HeadingDegrees=Number(HeadingText,"爬梯朝向角"),CageEnabled=CageCheck.IsChecked==true,
+                Access=(WallLadderAccess)Math.Max(0,AccessCombo.SelectedIndex) });
         }
         private WallLadderPlan Plan(){if(selection==null)throw new InvalidOperationException("请先选择竖直辅助线。");return WallLadderCalculator.Calculate(selection.HeightMm,Parameters());}
         private void Parameter_Changed(object sender,RoutedEventArgs e)

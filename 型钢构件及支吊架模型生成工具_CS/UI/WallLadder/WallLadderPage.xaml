@@ -33,11 +33,17 @@
                                     <TextBox Grid.Row="3" x:Name="FirstRungText" Text="400" TextChanged="Parameter_Changed" Style="{StaticResource ModelInput}"/>
                                     <TextBlock Grid.Row="2" Grid.Column="2" Text="中间支架间距（mm）" FontWeight="SemiBold" Margin="0,10,0,5"/>
                                     <TextBox Grid.Row="3" Grid.Column="2" x:Name="BracketSpacingText" Text="1500" TextChanged="Parameter_Changed" Style="{StaticResource ModelInput}"/>
-                                    <TextBlock Grid.Row="4" Text="出梯方向角（°）" FontWeight="SemiBold" Margin="0,10,0,5"/>
+                                    <TextBlock Grid.Row="4" Text="爬梯朝向角（°）" FontWeight="SemiBold" Margin="0,10,0,5"/>
                                     <TextBox Grid.Row="5" x:Name="HeadingText" Text="0" TextChanged="Parameter_Changed" Style="{StaticResource ModelInput}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="2" Text="平台进出方式" FontWeight="SemiBold" Margin="0,10,0,5"/>
+                                    <ComboBox Grid.Row="5" Grid.Column="2" x:Name="AccessCombo" SelectedIndex="0" SelectionChanged="Parameter_Changed" Style="{StaticResource ModelCombo}" IsEnabled="{Binding IsChecked, ElementName=CageCheck}">
+                                        <ComboBoxItem Content="正进"/>
+                                        <ComboBoxItem Content="左侧进"/>
+                                        <ComboBoxItem Content="右侧进"/>
+                                    </ComboBox>
                                 </Grid>
                                 <CheckBox x:Name="CageCheck" Content="生成防护笼及顶部倒L拉结" IsChecked="True" Checked="Parameter_Changed" Unchecked="Parameter_Changed" Margin="0,12,0,0" Style="{StaticResource ModelCheck}"/>
-                                <TextBlock Text="0°向 +X，90°向 +Y。爬梯与护笼分别封装为普通模型块；原辅助线保持。" Margin="0,8,0,0"/>
+                                <TextBlock Text="0°向 +X，90°向 +Y。侧进方向按攀爬时面向墙面判断。" Margin="0,8,0,0"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -45,7 +51,7 @@
                         <StackPanel>
                             <Border MinHeight="35" BorderBrush="#E8EDF2" BorderThickness="0,0,0,1" Padding="12,8"><TextBlock Text="02 / 构件与当前结果" Style="{StaticResource SectionTitleStyle}" Margin="0"/></Border>
                             <StackPanel Margin="12">
-                                <TextBlock Text="立柱75×12/16/20；横担φ24，两端外伸10；75×10角钢拉结配100×100×10墙板。护笼环50×5，圆头R355，环间11根30×5竖杆。"/>
+                                <TextBlock Text="立柱75×12/16/20；横担φ24，两端外伸10；75×10角钢拉结配100×100×10墙板。护笼环50×5，圆头R355，普通环间设11根30×5竖杆。"/>
                                 <TextBlock x:Name="SpecificationText" Margin="0,10,0,0"/>
                                 <TextBlock Text="立柱与护笼高出平台1200 mm，延长段不设踏步。圆弧使用真实曲线扫掠；若失败会显示具体构件错误。" Margin="0,10,0,0"/>
                             </StackPanel>

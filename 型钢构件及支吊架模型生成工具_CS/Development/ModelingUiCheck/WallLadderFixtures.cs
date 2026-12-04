@@ -36,6 +36,12 @@ namespace SteelSectionProbe
             var confirm=(Button)page.FindName("ConfirmButton");var update=(Button)page.FindName("UpdateButton");var width=(TextBox)page.FindName("WidthText");var cage=(CheckBox)page.FindName("CageCheck");
             page.OnActivated();Click(page,"开始点取");WallLadderLocateTool.Pick();arrange();
             check(confirm.IsEnabled&&WallLadderBuilder.Last.Length==2&&WallLadderBuilder.Last.All(e=>e.Written),"墙梯点取生成两个块");
+            var access=(ComboBox)page.FindName("AccessCombo");
+            check(access.SelectedIndex==0,"墙梯默认正进");
+            access.SelectedIndex=2;
+            check(!confirm.IsEnabled,"墙梯换为右侧进后须更新预览");
+            update.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            check(confirm.IsEnabled&&WallLadderBuilder.Last.Length==2,"墙梯右侧进可预览确认");
             check(((TextBlock)page.FindName("HeightText")).Text=="3000 mm"&&((TextBlock)page.FindName("SpecificationText")).Text.Contains("75×12"),"墙梯读取线高及真实选型");
             var old=WallLadderBuilder.Last;width.Text="420";check(!confirm.IsEnabled&&update.Content.ToString().Contains("●")&&old.All(e=>e.Written),"墙梯参数变化保留旧预览禁止确认");
             WallLadderBuilder.Fail=true;update.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));check(!confirm.IsEnabled&&old.All(e=>e.Written),"墙梯扫掠失败保留旧块");WallLadderBuilder.Fail=false;

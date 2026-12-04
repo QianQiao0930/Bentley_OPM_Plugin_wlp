@@ -10,5 +10,6 @@ namespace SteelSectionProbe
         internal const double CageFirstHeightMm=2000, CageMaxSpacingMm=1500, HoopWidthMm=50, HoopThicknessMm=5;
         internal const int CageBarCount=11, MaxParts=500;
         internal const double BarWidthMm=30, BarThicknessMm=5, TopHookNMm=-700, VerticalToleranceMm=5;
+        internal const double SideRailExtensionMm=700;
     }
 }

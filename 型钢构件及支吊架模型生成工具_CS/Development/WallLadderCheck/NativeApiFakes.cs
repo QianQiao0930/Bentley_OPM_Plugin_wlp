@@ -131,6 +131,18 @@ namespace SteelSectionProbe
                 check(SteelMemberFactory.Calls.Count==plan.BracketLevels.Length*2&&SteelMemberFactory.Calls.All(c=>c.Mode.Segments.Any(s=>s.IsArc)&&Near(c.Length,257.5)),"both-side catalogue angle fillets and wall-to-stile length");
                 var top=Create.Calls.Last();check(Math.Abs(top.Profile[0].Start.Z-top.Path[0].Start.Z)<1e-8,"vertical start uses nondegenerate horizontal profile");
             }
+            foreach(var access in new[]{WallLadderAccess.Left,WallLadderAccess.Right})
+            {
+                Reset();
+                var side=WallLadderCalculator.Calculate(3000,new WallLadderParameters{Access=access});
+                var cells=WallLadderBuilder.Build(side,new WallLadderPoint());
+                check(cells.Length==2&&Create.Calls.Count==side.HoopLevels.Length+1,"side rails share the cage cell");
+                check(Create.Calls[Create.Calls.Count-2].Path.All(p=>!p.IsArc)&&Create.Calls.Last().Path.Count(p=>p.IsArc)==1,
+                    "side rails sweep one genuine quarter arc");
+                var profile=Create.Calls.Last().Profile;
+                check(Near(Math.Abs(profile[0].End.Y-profile[0].Start.Y),50*Bentley.MstnPlatformNET.Session.Scale),
+                    "side rail vertical leg profile follows its lateral run");
+            }
             Reset();Create.FailNext=1;WallLadderBuilder.Build(plan,new WallLadderPoint());check(Create.Calls.Count==plan.HoopLevels.Length+1&&Create.Calls[1].Direction!=null,"native failure retries true path reference direction");
             Reset();Create.FailAll=true;bool rejected=false;try{WallLadderBuilder.Build(plan,new WallLadderPoint());}catch(InvalidOperationException ex){rejected=ex.Message.Contains("真实曲线扫掠失败")&&ex.Message.Contains("WALL_LADDER_CAGE");}
             check(rejected&&Create.Calls.Count==10,"all sweep failures report stage without faceted fallback");
