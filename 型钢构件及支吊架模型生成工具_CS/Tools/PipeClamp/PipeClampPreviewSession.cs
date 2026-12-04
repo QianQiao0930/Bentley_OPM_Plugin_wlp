@@ -270,7 +270,8 @@ namespace SteelSectionProbe
                     log("确认源元素="+sourceBinding.ElementId+"；原生身份="+sourceBinding.NativePipeInstanceId+"；类别="+definition.Code);
                     double scale=Session.Instance.GetActiveDgnModel().GetModelInfo().UorPerMeter/1000.0;
                     var point=new[]{center.X/scale,center.Y/scale,center.Z/scale};
-                    var pipe=NativePipeSupportSource.Resolve(sourceBinding,point,definition.Dn);
+                    var pipe=NativePipeSupportSource.Resolve(sourceBinding,point,definition.Dn,
+                        value=>PipeClampCatalog.MatchPipeDn(kind,value));
                     DTransform3d placement,inverse;
                     NativePipeSupportSource.Frame(center,axis,out placement,out inverse);
                     string recipe = NativeRecipe(definition.Code, scale);

@@ -111,5 +111,27 @@ namespace SteelSectionProbe
         }
 
         internal static PipeClampType Default { get { return Types[0]; } }
+
+        /// <summary>
+        /// 按管夹类型把管道原始公称直径匹配成实际采用的 DN，必须与各 Calculator 的选型规则一致。
+        /// 塑料管的 <c>NOMINAL_DIAMETER</c> 可能是外径（如 110），确认时需要按同一规则复核，
+        /// 不能直接拿原始值和构件 DN 比。
+        /// </summary>
+        internal static int? MatchPipeDn(PipeClampKind kind,double nominalMm)
+        {
+            switch(kind)
+            {
+                case PipeClampKind.A1UBolt:
+                case PipeClampKind.U3BearingUBolt: return A1ClampCatalog.MatchDn(nominalMm);
+                case PipeClampKind.A2StandardTwoBolt: return A2ClampCatalog.MatchDn(nominalMm);
+                case PipeClampKind.A22ColdTwoBolt:
+                case PipeClampKind.A24ColdFourBolt: return A22ClampCatalog.MatchDn(nominalMm);
+                case PipeClampKind.E1Guide: return E1GuideCatalog.MatchDn(nominalMm);
+                case PipeClampKind.K1Limit: return K1LimitCatalog.MatchDn(nominalMm);
+                case PipeClampKind.T4Insulated:
+                case PipeClampKind.L2ColdShoe: return T4ShoeCatalog.MatchDn(nominalMm);
+                default: return null;
+            }
+        }
     }
 }

@@ -145,6 +145,20 @@ namespace SteelSectionProbe
                         World.Fault="";session.Cancel();Check(World.Elements.Count==1&&World.Displays.Count==0,"失败后可取消干净");
                     }
                 }
+                foreach(var kind in new[]{PipeClampKind.A1UBolt,PipeClampKind.A2StandardTwoBolt,
+                    PipeClampKind.A22ColdTwoBolt,PipeClampKind.A24ColdFourBolt,PipeClampKind.E1Guide,
+                    PipeClampKind.K1Limit,PipeClampKind.T4Insulated,PipeClampKind.L2ColdShoe})
+                {
+                    World.Reset();
+                    // 塑料管常按外径标称：原始 NOMINAL_DIAMETER 是 110，构件按同一规则落到 DN100。
+                    World.Pipe.NominalMm=110;World.Pipe.OutsideMm=110;
+                    World.Source["NOMINAL_DIAMETER"].DoubleValue=110;
+                    var plastic=Preview(kind,true,reset:false);
+                    plastic.Confirm();
+                    Check(plastic.LastConfirmedNative&&World.Created.Instance["NOMINAL_DIAMETER"].StringValue=="100",
+                        "塑料管原始直径按标准DN复核后仍可建立原生关系 "+kind);
+                    plastic.Cancel();
+                }
                 foreach(string change in new[]{"axis","unit","model","dn","deleted","locked","identity"})
                 {
                     var session=Preview(PipeClampKind.A1UBolt);

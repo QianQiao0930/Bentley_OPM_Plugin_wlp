@@ -55,7 +55,9 @@ namespace SteelSectionProbe
             {
                 if (native)
                 {
-                    var parent = recipe.Vertical != null ? NativePipeSupportSource.Resolve(source, recipe.CenterMm, recipe.Dn)
+                    var parent = recipe.Vertical != null
+                        ? NativePipeSupportSource.Resolve(source, recipe.CenterMm, recipe.Dn,
+                            value=>MatchVerticalDn(value, recipe.Vertical.Kind))
                         : NativeTrunnionSource.Resolve(recipe.Elbow.Selection, recipe.Elbow.Parameters);
                     NativeTrunnionPlacement.Create(recipe, parent, e => Attach(e, recipe), ReleaseDisplay);
                 }
@@ -131,6 +133,13 @@ namespace SteelSectionProbe
                 Statistics.AttachElbowTrunnion(element, p, "PLATE", p.Parameters.Trunnion == TrunnionOrientation.Vertical ? "底板" : "端板", p.Parameters.Plate + " 型，" + p.PlateThicknessMm.ToString("G") + " mm", p.PlateThicknessMm, false);
             if (p.LinerThicknessMm > 0)
                 Statistics.AttachElbowTrunnion(element, p, "LINER", "镜面不锈钢覆面", "3 mm", p.LinerThicknessMm, false);
+        }
+
+        /// <summary>立管耳轴按预览使用的同一规则把管道原始值匹配成 DN；0 表示无法匹配。</summary>
+        private static int? MatchVerticalDn(double nominalMm, VerticalPipeSupportKind kind)
+        {
+            int matched = VerticalPipeSupportCatalog.MatchDn(nominalMm, kind);
+            return matched > 0 ? (int?)matched : null;
         }
 
         private static PipeClampSelection Snapshot(PipeClampSelection p)
