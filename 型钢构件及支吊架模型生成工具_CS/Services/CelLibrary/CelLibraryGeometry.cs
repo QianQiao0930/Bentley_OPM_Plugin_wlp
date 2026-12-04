@@ -22,11 +22,25 @@ namespace SteelSectionProbe
         /// <param name="pointUor">Insertion point in the active model's UOR coordinates.</param>
         internal static Com.CellElement Create(CelLibraryEntry entry, DPoint3d pointUor, double rotationDegrees)
         {
+            if (!CelLibraryReader.IsFinite(rotationDegrees))
+                throw new InvalidOperationException("绕 Z 角度无效。");
+            return Create(entry, pointUor, app => app.Matrix3dFromAxisAndRotationAngle(2,
+                (rotationDegrees % 360.0) * Math.PI / 180.0));
+        }
+
+        internal static Com.CellElement Create(CelLibraryEntry entry, DPoint3d pointUor, Com.Matrix3d rotation)
+        {
+            return Create(entry, pointUor, _ => rotation);
+        }
+
+        private static Com.CellElement Create(CelLibraryEntry entry, DPoint3d pointUor,
+            Func<Com.Application, Com.Matrix3d> createRotation)
+        {
             if (entry == null) throw new ArgumentNullException("entry");
             if (!entry.Is3D) throw new InvalidOperationException("此功能仅放置三维 CEL 单元。");
-            if (!CelLibraryReader.IsFinite(rotationDegrees) || !CelLibraryReader.IsFinite(pointUor.X)
+            if (!CelLibraryReader.IsFinite(pointUor.X)
                 || !CelLibraryReader.IsFinite(pointUor.Y) || !CelLibraryReader.IsFinite(pointUor.Z))
-                throw new InvalidOperationException("放置点或绕 Z 角度无效。");
+                throw new InvalidOperationException("放置点无效。");
             string libraryPath = CelLibraryReader.ValidatePath(entry.LibraryPath);
             if (!Utilities.IsMicroStationMainThread) throw new InvalidOperationException("请在 OPM 主线程创建 CEL 单元。");
             if (creating) throw new InvalidOperationException("正在读取单元，请稍后重试。");
@@ -65,7 +79,7 @@ namespace SteelSectionProbe
                     Y = pointUor.Y / uorPerMaster, Z = pointUor.Z / uorPerMaster };
                 var scale = new Com.Point3d { X = 1, Y = 1, Z = 1 };
                 // Supplying a matrix avoids the active angle, ACS and AccuDraw rotation settings.
-                var rotation = app.Matrix3dFromAxisAndRotationAngle(2, (rotationDegrees % 360.0) * Math.PI / 180.0);
+                var rotation = createRotation(app);
                 result = app.CreateCellElement2(entry.Name, ref origin, ref scale, true, ref rotation);
                 if (result == null || !result.IsValid || !result.IsCellElement() || !result.IsNew
                     || !string.Equals(result.Name, entry.Name, StringComparison.OrdinalIgnoreCase))

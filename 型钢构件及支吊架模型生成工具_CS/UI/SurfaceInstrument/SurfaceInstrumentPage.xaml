@@ -1,0 +1,70 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:SteelSectionProbe"
+             x:Class="SteelSectionProbe.SurfaceInstrumentPage" x:ClassModifier="internal"
+             Background="#F4F7FA" Tag="prototype-v4">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../Prototype/ModelingTheme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="95"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <local:PrototypeChrome Title="外贴式仪表" Code="INST" Caption="HOME / 建模 / 管外附件"
+                               Accent="#1F6FEB" IconBackground="#EAF2FF" IconBorder="#CADFFB"
+                               Icon="M3,14 L21,14 M12,14 L12,9 M12,3 A3,3 0 1 1 11.99,9 A3,3 0 0 1 12,3"/>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="16,12">
+                <Border x:Name="InstrumentInputs" Style="{StaticResource CardStyle}" Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="外形单元" Style="{StaticResource SectionTitleStyle}"/>
+                        <ComboBox x:Name="CellCombo" DisplayMemberPath="DisplayName" Style="{StaticResource ModelCombo}" Margin="0,6,0,8"
+                                  SelectionChanged="PreviewInput_Changed"/>
+                        <Button Content="刷新工作集单元库" Style="{StaticResource SecondaryButtonStyle}" Click="Reload_Click"/>
+                        <TextBlock Text="仪表位号" Margin="0,10,0,4"/>
+                        <TextBox x:Name="TagBox" AutomationProperties.Name="仪表位号" Padding="6,4"/>
+                        <TextBlock Text="绕管角度（°）" Margin="0,10,0,4"/>
+                        <TextBox x:Name="AngleBox" AutomationProperties.Name="绕管角度" Text="0" Padding="6,4"
+                                 TextChanged="PreviewInput_Changed"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="0" Margin="16,0,16,12">
+            <StackPanel>
+                <Border MinHeight="35" BorderBrush="#E8EDF2" BorderThickness="0,0,0,1" Padding="12,8">
+                    <TextBlock Text="点取与预览" Style="{StaticResource SectionTitleStyle}" Margin="0"/>
+                </Border>
+                <StackPanel Margin="12">
+                    <UniformGrid Columns="2" Margin="0,0,0,8">
+                        <Button x:Name="PickButton" Content="开始点取" Style="{StaticResource PrimaryButtonStyle}" Click="Pick_Click" Margin="0,0,3,6"/>
+                        <Button Content="结束点取" Style="{StaticResource SecondaryButtonStyle}" Click="Cancel_Click" Margin="3,0,0,6"/>
+                        <Button x:Name="UpdateButton" Content="更新预览" Style="{StaticResource SecondaryButtonStyle}" Click="Update_Click" IsEnabled="False" Margin="0,0,3,0"/>
+                        <Button x:Name="SlideButton" Content="沿轴滑动" Style="{StaticResource SecondaryButtonStyle}" Click="Slide_Click" IsEnabled="False" Margin="3,0,0,0"/>
+                    </UniformGrid>
+                    <TextBlock Text="沿轴偏移（mm）" Margin="0,0,0,5"/>
+                    <DockPanel Margin="0,0,0,8">
+                        <Button x:Name="ApplyOffsetButton" DockPanel.Dock="Right" Content="应用偏移" Style="{StaticResource SecondaryButtonStyle}"
+                                Click="Update_Click" IsEnabled="False" Margin="6,0,0,0"/>
+                        <TextBox x:Name="OffsetBox" Text="0" TextChanged="PreviewInput_Changed" Style="{StaticResource ModelInput}" Margin="0" IsEnabled="False"
+                                 AutomationProperties.Name="沿轴偏移（mm）" ToolTip="以点取位置为零。倾斜或竖直管的正值向上，水平管沿起点至终点。"/>
+                    </DockPanel>
+                    <TextBlock x:Name="PipeText" Text="尚未选定母管" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="PositionText" Text="基点：尚未点取。" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="0,0,0,8" MaxHeight="42"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                    <UniformGrid Columns="2">
+                        <Button Content="取消预览" Style="{StaticResource SecondaryButtonStyle}" Click="Cancel_Click" Margin="0,0,3,0"/>
+                        <Button x:Name="PlaceButton" Content="确认放置" Style="{StaticResource PrimaryButtonStyle}" Click="Place_Click" IsEnabled="False" Margin="3,0,0,0"/>
+                    </UniformGrid>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

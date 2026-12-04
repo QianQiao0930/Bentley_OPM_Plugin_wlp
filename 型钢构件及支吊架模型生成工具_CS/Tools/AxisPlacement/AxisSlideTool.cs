@@ -17,6 +17,7 @@ namespace SteelSectionProbe
         private static AxisSlideTool active;
         private readonly DPoint3d lineStart, lineEnd, anchor;
         private readonly Func<DPoint3d, Element> build;
+        private readonly Action<DPoint3d> display;
         private Element prototype;
         private DPoint3d shownCenter;
         private bool compassActivated;
@@ -43,25 +44,37 @@ namespace SteelSectionProbe
         }
 
         private AxisSlideTool(DPoint3d anchor, DPoint3d lineStart, DPoint3d lineEnd,
-            Func<DPoint3d, Element> build) : base(0, 0)
+            Func<DPoint3d, Element> build, Action<DPoint3d> display) : base(0, 0)
         {
             this.anchor = anchor;
             this.lineStart = lineStart;
             this.lineEnd = lineEnd;
             this.build = build;
+            this.display = display;
         }
 
         internal static void Begin(DPoint3d anchor, DPoint3d lineStart, DPoint3d lineEnd,
             Func<DPoint3d, Element> build)
+        {
+            if (build == null) throw new ArgumentNullException(nameof(build));
+            Install(anchor, lineStart, lineEnd, build, null);
+        }
+
+        internal static void BeginWithDisplay(DPoint3d anchor, DPoint3d lineStart, DPoint3d lineEnd, Action<DPoint3d> display)
+        {
+            if (display == null) throw new ArgumentNullException(nameof(display));
+            Install(anchor, lineStart, lineEnd, null, display);
+        }
+
+        private static void Install(DPoint3d anchor, DPoint3d lineStart, DPoint3d lineEnd,
+            Func<DPoint3d, Element> build, Action<DPoint3d> display)
         {
             // 已有滑动工具时静默退役（不调 End）：ExitTool 挂起的"退出当前工具"会在下
             // 一个原生事件结算，误杀新装实例并触发一次伪 Ended（同 2906eca 竞态）。
             if (active != null)
                 active = null;
             AxisPlacementCalculator.Unit(new[] { lineStart.X, lineStart.Y, lineStart.Z }, new[] { lineEnd.X, lineEnd.Y, lineEnd.Z });
-            if (build == null)
-                throw new ArgumentNullException("build");
-            var tool = new AxisSlideTool(anchor, lineStart, lineEnd, build);
+            var tool = new AxisSlideTool(anchor, lineStart, lineEnd, build, display);
             active = tool;
             tool.oldSnap = AccuSnap.SnapEnabled;
             tool.oldLocate = AccuSnap.LocateEnabled;
@@ -210,24 +223,13 @@ namespace SteelSectionProbe
         {
             try
             {
-                if (prototype == null)
-                {
-                    prototype = build(anchor);
-                    shownCenter = anchor;
-                }
                 var target = Project(ev.Point);
-                double dx = target.X - shownCenter.X, dy = target.Y - shownCenter.Y, dz = target.Z - shownCenter.Z;
-                if (Math.Abs(dx) > 1.0e-9 || Math.Abs(dy) > 1.0e-9 || Math.Abs(dz) > 1.0e-9)
-                {
-                    // 每帧只平移动态原型，不重建几何（A1 方向工具同一性能模式）。
-                    prototype.ApplyTransform(new TransformInfo(DTransform3d.FromTranslation(dx, dy, dz)));
-                    shownCenter = target;
-                }
                 var redraw = new RedrawElems();
                 redraw.SetDynamicsViewsFromActiveViewSet(Session.GetActiveViewport());
                 redraw.DrawMode = DgnDrawMode.TempDraw;
                 redraw.DrawPurpose = DrawPurpose.Dynamics;
-                redraw.DoRedraw(prototype);
+                if (display != null) display(target);
+                else DrawPrototype(redraw, target);
                 DrawMarkers(redraw, target, ev.Point);
                 var moved = Moved;
                 if (moved != null)
@@ -238,6 +240,21 @@ namespace SteelSectionProbe
                 prototype = null;
                 NotificationManager.OutputPrompt("沿轴滑动预览失败：" + ex.Message);
             }
+        }
+        private void DrawPrototype(RedrawElems redraw, DPoint3d target)
+        {
+            if (prototype == null)
+            {
+                prototype = build(anchor);
+                shownCenter = anchor;
+            }
+            double dx = target.X - shownCenter.X, dy = target.Y - shownCenter.Y, dz = target.Z - shownCenter.Z;
+            if (Math.Abs(dx) > 1.0e-9 || Math.Abs(dy) > 1.0e-9 || Math.Abs(dz) > 1.0e-9)
+            {
+                prototype.ApplyTransform(new TransformInfo(DTransform3d.FromTranslation(dx, dy, dz)));
+                shownCenter = target;
+            }
+            redraw.DoRedraw(prototype);
         }
         /// <summary>只在动态帧绘制基点、轴线和投影连线，不向模型写入辅助元素。</summary>
         private void DrawMarkers(RedrawElems redraw, DPoint3d target, DPoint3d cursor)
