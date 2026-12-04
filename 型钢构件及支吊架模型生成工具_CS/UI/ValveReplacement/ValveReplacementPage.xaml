@@ -1,0 +1,71 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:SteelSectionProbe"
+             x:Class="SteelSectionProbe.ValveReplacementPage" x:ClassModifier="internal"
+             Background="#F4F7FA" Tag="prototype-v4">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../Prototype/ModelingTheme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="GuideHeading" TargetType="TextBlock" BasedOn="{StaticResource SectionTitleStyle}">
+                <Setter Property="Margin" Value="0,0,0,8"/>
+            </Style>
+            <Style x:Key="GuideLine" TargetType="TextBlock">
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="Margin" Value="0,0,0,8"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="95"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <local:PrototypeChrome Title="阀门替换" Code="VL" Caption="HOME / 建模 / 原生阀门 · CEL 外形"
+                               Icon="M2,6 L12,12 L2,18 Z M22,6 L12,12 L22,18 Z M12,12 V4 M8,4 H16"
+                               Accent="#1F6FEB" IconBackground="#EAF2FF" IconBorder="#D3E2FF"/>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="16,12,10,12">
+            <StackPanel>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="插件加载状态" Style="{StaticResource GuideHeading}"/>
+                        <TextBlock x:Name="LoadedVersionText" Style="{StaticResource GuideLine}" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="WorkSetVersionText" Style="{StaticResource GuideLine}"/>
+                        <TextBlock x:Name="LoadStatusText" Style="{StaticResource GuideLine}" FontWeight="SemiBold"/>
+                        <Expander Header="加载路径">
+                            <TextBox x:Name="PathsText" IsReadOnly="True" IsReadOnlyCaretVisible="True" TextWrapping="Wrap"
+                                     BorderThickness="0" Background="Transparent" Padding="0" Margin="0,6,0,0"/>
+                        </Expander>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="已支持的阀型和 CEL 库" Style="{StaticResource GuideHeading}"/>
+                        <TextBlock Text="球阀 · LocalBallValves.cel" Style="{StaticResource GuideLine}"/>
+                        <TextBlock Text="蝶阀 · LocalButterflyValves.cel" Style="{StaticResource GuideLine}"/>
+                        <TextBlock Text="闸阀 · LocalGateValves.cel" Style="{StaticResource GuideLine}"/>
+                        <TextBlock Text="隔膜阀 · LocalDiaphragmValves.cel" Style="{StaticResource GuideLine}"/>
+                        <TextBlock Text="通用、旋启式、球式、角式止回阀 · LocalCheckValves.cel" Style="{StaticResource GuideLine}"/>
+                        <TextBlock Text="优先查阀型专用库，找不到单元时再查 LocalValves.cel。" Style="{StaticResource GuideLine}" Margin="0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="在原生面板中放置阀门" Style="{StaticResource GuideHeading}"/>
+                        <TextBlock Text="在 OpenPlant 原生阀门面板选择阀型和规格，按原流程放置。规格记录已绑定 CEL 时使用 CEL 阀体，未填写绑定时使用原生外形。端口和管线连接沿用原生规格。" Style="{StaticResource GuideLine}" Margin="0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="新增规格外形或替换已有外形" Style="{StaticResource GuideHeading}"/>
+                        <TextBlock Text="1. 首次接入工作集时，在 SchemaPatcher 中检查并应用「增加全部阀门 CEL」，也可按阀型单独接入。" Style="{StaticResource GuideLine}"/>
+                        <TextBlock Text="2. 将厂家模型制作成三维 CEL 单元，按同规格原生阀门对齐中心、端口和面到面尺寸，再放到工作集 Standards\OpenPlant\Modeler\Cell 下对应的库中。" Style="{StaticResource GuideLine}"/>
+                        <TextBlock Text="3. 备份实际使用的规格 MDB，在来源表找到目标阀型、口径和规格记录。法兰阀门通常在 VALVFL 表。向 SSP_VALVE_CELL_NAME 填入准确的单元名。" Style="{StaticResource GuideLine}"/>
+                        <TextBlock Text="4. 替换已绑定的外形可在原库更新同名单元。换用不同单元名时同步更新目标规格记录。完成后重启 OPM 清除 CEL 缓存，再用原生工具试放并检查端口。" Style="{StaticResource GuideLine}" Margin="0"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
