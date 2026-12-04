@@ -8,6 +8,7 @@ using Bentley.Building.Mechanical.Components;
 using Bentley.DgnPlatformNET;
 using Bentley.GeometryNET;
 using Bentley.MstnPlatformNET.InteropServices;
+using SteelSectionProbe.WorkSetCel;
 
 namespace SteelSectionProbe.LocalInstruments
 {
@@ -21,6 +22,14 @@ namespace SteelSectionProbe.LocalInstruments
     /// </summary>
     public sealed class CelInstrumentComponent : InstrumentGauge
     {
+        private const string SharedLibrary = "LocalInstruments.cel";
+        private const string PressureLibrary = "LocalPressureInstruments.cel";
+        private const string TemperatureLibrary = "LocalTemperatureInstruments.cel";
+        private static readonly WorkSetCelLibrary Pressure = new WorkSetCelLibrary(PressureLibrary, SharedLibrary);
+        private static readonly WorkSetCelLibrary Temperature = new WorkSetCelLibrary(TemperatureLibrary, SharedLibrary);
+        private static readonly WorkSetCelLibrary Gauge = new WorkSetCelLibrary(PressureLibrary, TemperatureLibrary, SharedLibrary);
+        private static readonly WorkSetCelLibrary Shared = new WorkSetCelLibrary(SharedLibrary);
+
         public override List<ElementHolder> Create3DElements()
         {
             var trace = new StringBuilder();
@@ -41,11 +50,14 @@ namespace SteelSectionProbe.LocalInstruments
                 double rotX = ReadDegrees("CELL_ROT_X");
                 double rotY = ReadDegrees("CELL_ROT_Y");
                 double rotZ = ReadDegrees("CELL_ROT_Z");
-                trace.AppendLine("Instance=" + BMECObject.Instance.InstanceId + "; Transform=" + BMECObject.Transform3d + "; CellName=" + cellName);
+                var instance = BMECObject.Instance;
+                string className = instance.ClassDefinition.Name;
+                trace.AppendLine("Instance=" + instance.InstanceId + "; Class=" + className +
+                    "; Transform=" + BMECObject.Transform3d + "; CellName=" + cellName);
                 trace.AppendLine("CellRotationDeg X=" + rotX + "; Y=" + rotY + "; Z=" + rotZ);
 
                 string scaleTrace;
-                var result = new List<ElementHolder> { InstrumentCelLibrary.Clone(cellName, out scaleTrace) };
+                var result = new List<ElementHolder> { LibraryFor(className).Clone(cellName, out scaleTrace) };
                 trace.AppendLine(scaleTrace);
 
                 if (rotX != 0 || rotY != 0 || rotZ != 0)
@@ -74,6 +86,22 @@ namespace SteelSectionProbe.LocalInstruments
             }
         }
 
+        private static WorkSetCelLibrary LibraryFor(string className)
+        {
+            switch (className)
+            {
+                case "PRESSURE_GAUGE":
+                    return Pressure;
+                case "TEMPERATURE_GAUGE":
+                case "BIMETAL_THERMOMETER":
+                    return Temperature;
+                case "GAUGE":
+                    return Gauge;
+                default:
+                    return Shared;
+            }
+        }
+
         /// <summary>
         /// 属性用字符串存角度，避免 OPM 的主单位换算（double 属性会被单位规格影响）。
         /// </summary>
@@ -90,13 +118,13 @@ namespace SteelSectionProbe.LocalInstruments
 
     internal static class InstrumentCelLog
     {
-        internal static void Save(string stage, string text)
+        internal static void Save(string stage, string text, string featureFolder = "LocalInstruments")
         {
             try
             {
                 string folder = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "SteelSectionProbe", "logs", "LocalInstruments");
+                    "SteelSectionProbe", "logs", featureFolder);
                 Directory.CreateDirectory(folder);
                 string file = Path.Combine(folder,
                     DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + "_" + stage + "_" +

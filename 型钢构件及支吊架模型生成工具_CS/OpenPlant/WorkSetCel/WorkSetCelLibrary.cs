@@ -9,18 +9,23 @@ using Bentley.MstnPlatformNET;
 using Bentley.MstnPlatformNET.InteropServices;
 using Com = Bentley.Interop.MicroStationDGN;
 
-namespace SteelSectionProbe.LocalInstruments
+namespace SteelSectionProbe.WorkSetCel
 {
     /// <summary>
-    /// CEL geometry source for localized instruments (pressure transmitter first).
+    /// CEL geometry source for parametric components backed by a workset library.
     /// Mirrors OpenPlant/ValveActuator/ActuatorCelGraphics but additionally rescales the
     /// cloned cell from the library's units to the active model's units: GetCellElement
     /// returns raw library UOR, so an un-rescaled clone shows up far too small/large.
     /// </summary>
-    internal static class InstrumentCelLibrary
+    internal sealed class WorkSetCelLibrary
     {
-        private const string LibraryName = "LocalInstruments.cel";
+        private readonly string[] libraryNames;
         private const string WorkSetStandardsVariable = "_USTN_WORKSETSTANDARDS";
+
+        internal WorkSetCelLibrary(params string[] libraryNames)
+        {
+            this.libraryNames = libraryNames;
+        }
 
         private sealed class Template
         {
@@ -30,49 +35,75 @@ namespace SteelSectionProbe.LocalInstruments
             internal ElementHolder Holder;
         }
 
-        private static readonly List<Template> templates = new List<Template>();
-        private static readonly Dictionary<string, double> sourceUorPerMetreCache =
+        private readonly List<Template> templates = new List<Template>();
+        private readonly Dictionary<string, double> sourceUorPerMetreCache =
             new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
-        internal static unsafe ElementHolder Clone(string cellName, out string trace)
+        internal unsafe ElementHolder Clone(string cellName, out string trace, bool requireValidScale = false)
         {
             RequireContext();
             if (string.IsNullOrWhiteSpace(cellName))
-                throw new InvalidOperationException("仪表实例缺少 CELL_NAME 属性，无法确定单元。");
+                throw new InvalidOperationException("缺少 CEL 单元名。");
 
             string cell = cellName.Trim();
-            string path = ResolveLibraryPath();
+            string directory = ResolveLibraryDirectory();
             var model = Session.Instance.GetActiveDgnModel();
             var file = Session.Instance.GetActiveDgnFile();
-            ElementHolder template = null;
+            var searchedPaths = new List<string>();
+            foreach (string libraryName in libraryNames)
+            {
+                string path = Path.Combine(directory, libraryName);
+                searchedPaths.Add(path);
+                if (!File.Exists(path))
+                    continue;
+                var template = FindTemplate(file, model, path, cell);
+                if (template != null)
+                    return CloneScaled(template, model, path, cell, requireValidScale, out trace);
+            }
+            if (searchedPaths.Count == 1 && !File.Exists(searchedPaths[0]))
+                throw new FileNotFoundException("当前工作集缺少单元库：" + searchedPaths[0], searchedPaths[0]);
+            throw new InvalidOperationException("找不到可读取的 CEL 单元“" + cell + "”。查找过：" + string.Join("；", searchedPaths));
+        }
 
+        private unsafe ElementHolder FindTemplate(DgnFile file, DgnModel model, string path, string cell)
+        {
+            string fileName = file.GetFileName();
             foreach (var item in templates)
                 if (ReferenceEquals(item.File, file) && ReferenceEquals(item.Model, model)
-                    && item.FileName == file.GetFileName()
-                    && item.LibraryPath == path && item.CellName == cell)
-                { template = item.Holder; break; }
+                    && item.FileName == fileName && item.LibraryPath == path && item.CellName == cell)
+                    return item.Holder;
 
-            if (template == null)
+            using (var app = new BMApplication())
             {
-                if (templates.Count >= 32)
-                    throw new InvalidOperationException("仪表 CEL 已缓存 32 个模型/单元组合，请正常退出 OPM 后重开。");
-                using (var app = new BMApplication())
+                var descriptor = app.GetCellElement(path, cell);
+                if (descriptor == null)
+                    return null;
+                var template = new ElementHolder(descriptor);
+                try
                 {
-                    var descriptor = app.GetCellElement(path, cell);
-                    if (descriptor == null)
-                        throw new InvalidOperationException("无法读取单元 " + cell + " 的原生几何（" + path + "）。");
-                    template = new ElementHolder(descriptor);
+                    if (templates.Count >= 32)
+                        throw new InvalidOperationException("CEL 已缓存 32 个模型/单元组合，请正常退出 OPM 后重开。");
                     template.SetGraphicsType(BMdGraphicsType.bmdGraphicsTypeEdge, false);
                     templates.Add(new Template
                     {
-                        File = file, Model = model, FileName = file.GetFileName(),
+                        File = file, Model = model, FileName = fileName,
                         LibraryPath = path, CellName = cell, Holder = template
                     });
+                    return template;
+                }
+                catch
+                {
+                    template.Dispose();
+                    throw;
                 }
             }
+        }
 
+        private ElementHolder CloneScaled(ElementHolder template, DgnModel model, string path, string cell,
+            bool requireValidScale, out string trace)
+        {
             var clone = template.Clone() as ElementHolder;
-            if (clone == null) throw new InvalidOperationException("仪表 CEL 原生几何克隆失败：" + cell);
+            if (clone == null) throw new InvalidOperationException("CEL 原生几何克隆失败：" + cell);
 
             double scale = 1.0;
             string scaleTrace;
@@ -83,9 +114,14 @@ namespace SteelSectionProbe.LocalInstruments
                 if (Math.Abs(scale - 1.0) > 1e-9)
                     clone.Transform(DTransform3d.Scale(scale), false);
             }
-            catch (Exception error)
+            catch (Exception error) when (!requireValidScale)
             {
                 scaleTrace = "ScaleFailed=" + error.Message + "; applied 1.0";
+            }
+            catch
+            {
+                clone.Dispose();
+                throw;
             }
 
             trace = "Cell=" + cell + "; Library=" + path + "; Scale=" +
@@ -98,7 +134,7 @@ namespace SteelSectionProbe.LocalInstruments
         /// GetCellElement returns coordinates in the library's own UOR. Convert them to the
         /// active model by comparing UOR-per-metre on both sides (master unit included).
         /// </summary>
-        private static double ComputeScaleToActiveModel(string libraryPath, string cellName, out string trace)
+        private double ComputeScaleToActiveModel(string libraryPath, string cellName, out string trace)
         {
             var app = Utilities.ComApp;
             if (app == null || !app.HasActiveModelReference)
@@ -197,7 +233,7 @@ namespace SteelSectionProbe.LocalInstruments
             }
         }
 
-        private static string ResolveLibraryPath()
+        internal static string ResolveLibraryDirectory()
         {
             var workspace = Utilities.ComApp?.ActiveWorkspace;
             string standards = workspace != null && workspace.IsConfigurationVariableDefined(WorkSetStandardsVariable)
@@ -207,17 +243,14 @@ namespace SteelSectionProbe.LocalInstruments
                 throw new InvalidOperationException("无法定位当前工作集的 Standards 目录，请检查 OPM 配置变量 " +
                     WorkSetStandardsVariable + "。");
 
-            string path = Path.GetFullPath(Path.Combine(standards, "OpenPlant", "Modeler", "Cell", LibraryName));
-            if (!File.Exists(path))
-                throw new FileNotFoundException("当前工作集缺少仪表单元库：" + path, path);
-            return path;
+            return Path.GetFullPath(Path.Combine(standards, "OpenPlant", "Modeler", "Cell"));
         }
 
         internal static void RequireContext()
         {
             var model = Session.Instance.GetActiveDgnModel();
             if (!Utilities.IsMicroStationMainThread || model == null || !model.Is3d)
-                throw new InvalidOperationException("仪表 CEL 几何回调只能在 OPM 主线程的活动三维模型中执行。");
+                throw new InvalidOperationException("CEL 几何回调只能在 OPM 主线程的活动三维模型中执行。");
         }
     }
 }
