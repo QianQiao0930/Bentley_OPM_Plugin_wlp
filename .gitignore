@@ -26,3 +26,6 @@ HKEY_CLASSES_ROOT/
 # 选型/状态缓存（本地运行时状态，不入库）
 last_selection.json
 *_上次选型.json
+
+# 分发包目录（本地生成的交付包，含 exe/dll，不入库）
+分发版_*/
