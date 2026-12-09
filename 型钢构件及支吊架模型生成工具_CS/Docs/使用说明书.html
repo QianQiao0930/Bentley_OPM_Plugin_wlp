@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>型钢构件及支吊架模型生成工具 · 使用指南</title>
+<meta name="description" content="OpenPlant Modeler 2024 型钢、支吊架与设备附件插件使用指南：功能说明、管夹操作、工作集部署与管理。" />
+<script>document.documentElement.classList.add("js");</script>
+<style>
+  :root{
+    --paper:#f2f5f2;
+    --paper-deep:#e8eee9;
+    --surface:#fbfdfb;
+    --surface-2:#f5f9f6;
+    --ink:#12211c;
+    --ink-soft:#2c3d36;
+    --muted:#63736c;
+    --line:#d7e1db;
+    --line-strong:#b8c9c0;
+    --accent:#0c6b5b;
+    --accent-deep:#084f44;
+    --accent-soft:#d7ece4;
+    --accent-wash:#edf7f3;
+    --shadow:0 28px 70px -38px rgba(18,45,37,.32);
+    --shadow-soft:0 18px 44px -32px rgba(18,45,37,.28);
+    --radius-xl:24px;
+    --radius-lg:18px;
+    --radius-md:14px;
+    --ease:cubic-bezier(.22,.61,.36,1);
+    --max:1180px;
+  }
+  *,*::before,*::after{box-sizing:border-box;}
+  html{scroll-behavior:smooth;scroll-padding-top:88px;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;
+    font-size:15px;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  ::selection{background:var(--accent-soft);color:var(--accent-deep);}
+  img,svg{max-width:100%;}
+  a{color:inherit;}
+  button,input{font:inherit;}
+  button{cursor:pointer;}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+  .wrap{width:min(var(--max),calc(100% - 48px));margin-inline:auto;}
+  .mono{font-family:"Cascadia Mono","Cascadia Code",Consolas,"Courier New",monospace;}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+  .skip-link{
+    position:fixed;left:16px;top:-80px;z-index:200;
+    background:var(--surface);border:1px solid var(--line-strong);border-radius:999px;
+    padding:10px 16px;font-size:13px;text-decoration:none;transition:top .3s var(--ease);
+  }
+  .skip-link:focus{top:14px;}
+
+  /* header */
+  .scroll-progress{position:fixed;inset:0 0 auto 0;height:2px;z-index:120;pointer-events:none;}
+  .scroll-progress span{display:block;height:100%;background:var(--accent);transform-origin:0 50%;animation:progress linear;animation-timeline:scroll(root);}
+  @keyframes progress{from{transform:scaleX(0);}to{transform:scaleX(1);}}
+  .site-header{
+    position:sticky;top:0;z-index:100;
+    background:rgba(242,245,242,.88);
+    border-bottom:1px solid rgba(184,201,192,.55);
+    backdrop-filter:blur(16px);
+    -webkit-backdrop-filter:blur(16px);
+  }
+  .header-inner{height:68px;display:flex;align-items:center;gap:22px;}
+  .brand{display:flex;align-items:center;gap:11px;text-decoration:none;min-width:max-content;}
+  .brand-mark{
+    width:34px;height:34px;border:1px solid var(--line-strong);border-radius:10px;
+    display:grid;place-items:center;background:var(--surface);
+    font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;
+    font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--accent);
+  }
+  .brand-name{font-size:13.5px;font-weight:700;letter-spacing:.01em;line-height:1.2;}
+  .brand-sub{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9px;letter-spacing:.13em;color:var(--muted);margin-top:2px;}
+  .main-nav{display:flex;align-items:center;gap:2px;margin-left:auto;}
+  .nav-link{
+    font-size:12.5px;color:var(--muted);text-decoration:none;
+    padding:8px 11px;border-radius:999px;white-space:nowrap;
+    transition:color .3s var(--ease),background .3s var(--ease);
+  }
+  .nav-link:hover{color:var(--ink);background:rgba(251,253,251,.8);}
+  .nav-link.active{color:var(--accent-deep);background:var(--accent-soft);}
+  .header-badge{
+    font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;
+    font-size:10px;color:var(--accent-deep);background:var(--surface);
+    border:1px solid var(--line-strong);border-radius:999px;padding:5px 9px;white-space:nowrap;
+  }
+  .menu-toggle{
+    display:none;margin-left:auto;width:38px;height:38px;border:1px solid var(--line);
+    background:var(--surface);border-radius:10px;padding:0;position:relative;
+  }
+  .menu-toggle span{position:absolute;left:11px;right:11px;height:1.5px;background:var(--ink);border-radius:2px;transition:transform .3s var(--ease),opacity .3s var(--ease);}
+  .menu-toggle span:nth-child(1){top:13px;}
+  .menu-toggle span:nth-child(2){top:18px;}
+  .menu-toggle span:nth-child(3){top:23px;}
+  .menu-toggle[aria-expanded="true"] span:nth-child(1){transform:translateY(5px) rotate(45deg);}
+  .menu-toggle[aria-expanded="true"] span:nth-child(2){opacity:0;}
+  .menu-toggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-5px) rotate(-45deg);}
+  .mobile-menu{
+    display:none;position:absolute;left:0;right:0;top:68px;
+    background:var(--surface);border-bottom:1px solid var(--line);box-shadow:var(--shadow-soft);
+    padding:12px 24px 18px;
+  }
+  .mobile-menu.open{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .mobile-menu a{text-decoration:none;font-size:13.5px;color:var(--ink-soft);padding:11px 12px;border-radius:10px;}
+  .mobile-menu a:hover{background:var(--accent-wash);color:var(--accent-deep);}
+
+  /* hero */
+  .hero{position:relative;overflow:hidden;padding:74px 0 58px;}
+  .hero::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:
+      linear-gradient(to right,rgba(12,107,91,.045) 1px,transparent 1px),
+      linear-gradient(to bottom,rgba(12,107,91,.045) 1px,transparent 1px);
+    background-size:34px 34px;
+    mask-image:linear-gradient(to bottom,rgba(0,0,0,.7),transparent 78%);
+    -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.7),transparent 78%);
+  }
+  .hero-grid{position:relative;display:grid;grid-template-columns:1.04fr .96fr;gap:62px;align-items:center;}
+  .hero-grid > *{min-width:0;}
+  .hero-copy{min-width:0;}
+  .kicker{
+    display:inline-flex;align-items:center;gap:9px;
+    font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;
+    font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--accent-deep);
+  }
+  .kicker-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(12,107,91,.09);}
+  .hero h1{
+    margin:22px 0 20px;
+    font-family:"Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;
+    font-size:clamp(39px,5.5vw,67px);
+    line-height:1.08;
+    letter-spacing:-.045em;
+    font-weight:750;
+  }
+  .hero h1 .mark{position:relative;display:inline-block;isolation:isolate;color:var(--accent-deep);}
+  .hero h1 .mark::after{content:"";position:absolute;left:-.03em;right:-.03em;bottom:.05em;height:.13em;background:var(--accent-soft);z-index:-1;}
+  .lede{max-width:30em;margin:0;color:var(--muted);font-size:16.5px;line-height:1.75;}
+  .hero-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:32px;}
+  .btn{
+    display:inline-flex;align-items:center;gap:11px;
+    border:1px solid transparent;border-radius:999px;text-decoration:none;
+    font-size:14px;font-weight:650;white-space:nowrap;
+    transition:transform .35s var(--ease),background .35s var(--ease),color .35s var(--ease),border-color .35s var(--ease),box-shadow .35s var(--ease);
+  }
+  .btn-primary{background:var(--accent);color:#fff;padding:7px 7px 7px 22px;box-shadow:0 16px 32px -24px rgba(8,79,68,.8);}
+  .btn-primary:hover{background:var(--accent-deep);transform:translateY(-2px);box-shadow:0 20px 38px -26px rgba(8,79,68,.9);}
+  .btn-primary:active{transform:translateY(0) scale(.985);}
+  .btn-icon{width:31px;height:31px;border-radius:50%;background:rgba(255,255,255,.17);display:grid;place-items:center;transition:transform .35s var(--ease);}
+  .btn:hover .btn-icon{transform:translate(2px,-2px);}
+  .btn-secondary{background:transparent;color:var(--ink);border-color:var(--line-strong);padding:12px 20px;}
+  .btn-secondary:hover{background:var(--surface);border-color:var(--accent);color:var(--accent-deep);transform:translateY(-2px);}
+
+  .hero-visual{position:relative;min-height:450px;min-width:0;}
+  .drawing-shell{background:rgba(255,255,255,.48);border:1px solid var(--line);border-radius:var(--radius-xl);padding:8px;box-shadow:var(--shadow);}
+  .drawing-core{background:var(--surface);border:1px solid var(--line);border-radius:17px;overflow:hidden;min-width:0;}
+  .drawing-top,.drawing-bottom{
+    display:flex;justify-content:space-between;gap:10px;padding:12px 16px;
+    font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;
+    font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);
+  }
+  .drawing-top{border-bottom:1px solid var(--line);}
+  .drawing-bottom{border-top:1px solid var(--line);}
+  .drawing-core svg{display:block;width:100%;height:auto;}
+  .spec-stamp{
+    position:absolute;right:-22px;bottom:-28px;width:214px;
+    background:var(--surface);border:1px solid var(--line-strong);border-radius:16px;
+    padding:16px;box-shadow:var(--shadow);
+  }
+  .stamp-head{display:flex;justify-content:space-between;gap:8px;font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;}
+  .stamp-head strong{color:var(--accent-deep);}
+  .spec-stamp dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:13px 0 10px;padding-top:13px;border-top:1px solid var(--line);}
+  .spec-stamp dt{font-size:9px;color:var(--muted);line-height:1.35;}
+  .spec-stamp dd{margin:2px 0 0;font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:19px;line-height:1.1;color:var(--ink);}
+  .stamp-foot{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:8px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;}
+
+  /* section foundation */
+  .section{padding:96px 0;border-top:1px solid rgba(184,201,192,.55);}
+  .section-head{display:grid;grid-template-columns:62px minmax(0,1fr);gap:22px;align-items:start;margin-bottom:44px;}
+  .section-num{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:11px;letter-spacing:.08em;color:var(--accent);padding-top:10px;}
+  .section-head h2{
+    margin:0 0 12px;
+    font-family:"Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;
+    font-size:clamp(30px,4vw,47px);line-height:1.12;letter-spacing:-.038em;font-weight:740;
+  }
+  .section-head p{max-width:63ch;margin:0;color:var(--muted);font-size:15.5px;line-height:1.75;}
+  html.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:var(--d,0s);}
+  html.js .reveal.is-in{opacity:1;transform:none;}
+
+  /* start */
+  .start-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+  .step-card{
+    position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);
+    padding:26px 24px 24px;min-height:238px;display:flex;flex-direction:column;
+    transition:border-color .4s var(--ease),transform .4s var(--ease),box-shadow .4s var(--ease);
+  }
+  .step-card::before{content:"";position:absolute;left:24px;top:0;width:42px;height:2px;background:var(--accent);}
+  .step-card:hover{border-color:var(--line-strong);transform:translateY(-3px);box-shadow:var(--shadow-soft);}
+  .step-no{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:10.5px;letter-spacing:.1em;color:var(--accent);}
+  .step-card h3{font-size:19px;letter-spacing:-.02em;margin:18px 0 8px;}
+  .step-card p{font-size:13.5px;line-height:1.7;color:var(--muted);margin:0;max-width:30ch;}
+  .step-card .cmd{margin-top:auto;}
+  .cmd{
+    display:flex;align-items:center;gap:8px;width:100%;
+    background:var(--paper);border:1px solid var(--line);border-radius:10px;
+    padding:8px 9px 8px 11px;
+  }
+  .cmd code{
+    flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;
+    font-size:10.5px;color:var(--ink-soft);
+  }
+  .cmd button{
+    flex:0 0 auto;border:1px solid var(--line);background:var(--surface);
+    color:var(--accent-deep);font-size:10px;border-radius:6px;padding:4px 7px;
+    transition:background .25s var(--ease),border-color .25s var(--ease);
+  }
+  .cmd button:hover{background:var(--accent-wash);border-color:var(--accent-soft);}
+  .step-note{
+    margin-top:auto;display:inline-flex;align-items:center;gap:8px;
+    font-size:11.5px;color:var(--accent-deep);background:var(--accent-wash);
+    border:1px solid var(--accent-soft);border-radius:999px;padding:7px 11px;width:max-content;max-width:100%;
+  }
+  .step-note::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:0 0 auto;}
+
+  /* features */
+  .feature-toolbar{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+    margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid var(--line);
+  }
+  .feature-filters{display:flex;gap:6px;flex-wrap:wrap;}
+  .filter-btn{
+    border:1px solid var(--line);background:transparent;color:var(--muted);
+    border-radius:999px;padding:8px 13px;font-size:12px;line-height:1;
+    transition:background .3s var(--ease),color .3s var(--ease),border-color .3s var(--ease),transform .3s var(--ease);
+  }
+  .filter-btn:hover{border-color:var(--accent);color:var(--accent-deep);}
+  .filter-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .filter-btn:active{transform:scale(.97);}
+  .feature-tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .search-box{position:relative;width:292px;max-width:100%;}
+  .search-box svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:15px;height:15px;stroke:var(--muted);fill:none;stroke-width:1.6;pointer-events:none;}
+  .search-box input{
+    width:100%;border:1px solid var(--line);background:var(--surface);color:var(--ink);
+    border-radius:999px;padding:10px 15px 10px 38px;font-size:12.5px;outline:none;
+    transition:border-color .3s var(--ease),box-shadow .3s var(--ease);
+  }
+  .search-box input::placeholder{color:#8b9992;}
+  .search-box input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(12,107,91,.08);}
+  .feature-count{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:10px;color:var(--muted);white-space:nowrap;}
+  .feature-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;}
+  .feature-card{
+    position:relative;overflow:hidden;display:flex;flex-direction:column;
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);
+    padding:17px 15px 15px;min-height:132px;
+    transition:transform .4s var(--ease),border-color .4s var(--ease),box-shadow .4s var(--ease);
+  }
+  .feature-card::after{
+    content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent);
+    transform:scaleX(0);transform-origin:left;transition:transform .4s var(--ease);
+  }
+  .feature-card:hover{transform:translateY(-3px);border-color:var(--line-strong);box-shadow:var(--shadow-soft);}
+  .feature-card:hover::after{transform:scaleX(1);}
+  .feature-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:13px;}
+  .feature-no{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9.5px;letter-spacing:.08em;color:var(--accent);}
+  .feature-cat{font-size:9.5px;line-height:1;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px 7px;}
+  .feature-card h3{font-size:14px;line-height:1.35;letter-spacing:-.01em;margin:0 0 6px;}
+  .feature-card p{font-size:12px;line-height:1.6;color:var(--muted);margin:0;}
+  .feature-card.hidden{display:none;}
+  .empty-state{display:none;padding:54px 20px;text-align:center;border:1px dashed var(--line-strong);border-radius:var(--radius-lg);color:var(--muted);}
+  .empty-state strong{display:block;color:var(--ink);font-size:15px;margin-bottom:4px;}
+  .empty-state span{font-size:12.5px;}
+
+  /* clamp */
+  .clamp-layout{display:grid;grid-template-columns:1fr 1.06fr;gap:52px;align-items:start;}
+  .clamp-copy > p{margin:0;color:var(--muted);font-size:15px;line-height:1.8;max-width:44ch;}
+  .clamp-steps{list-style:none;margin:30px 0 0;padding:0;}
+  .clamp-steps li{position:relative;margin-left:11px;padding:0 0 22px 32px;border-left:1px solid var(--line);}
+  .clamp-steps li:last-child{border-left-color:transparent;padding-bottom:0;}
+  .clamp-steps li::before{
+    content:attr(data-step);position:absolute;left:-11px;top:-3px;
+    width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+    background:var(--surface);border:1px solid var(--line-strong);
+    font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:8.5px;color:var(--accent);
+  }
+  .clamp-steps h3{font-size:14px;margin:0 0 4px;letter-spacing:-.01em;}
+  .clamp-steps p{font-size:12.5px;line-height:1.65;color:var(--muted);margin:0;}
+  .callout{margin-top:26px;padding:17px 19px;background:var(--accent-wash);border:1px solid var(--accent-soft);border-radius:var(--radius-md);}
+  .callout strong{display:block;font-size:12.5px;color:var(--accent-deep);margin-bottom:5px;}
+  .callout p{font-size:12px;line-height:1.7;color:var(--ink-soft);margin:0;}
+  .clamp-panel{background:rgba(255,255,255,.48);border:1px solid var(--line);border-radius:var(--radius-xl);padding:7px;box-shadow:var(--shadow);position:sticky;top:88px;}
+  .clamp-panel-inner{background:var(--surface);border:1px solid var(--line);border-radius:17px;overflow:hidden;}
+  .clamp-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid var(--line);}
+  .clamp-panel-head strong{font-size:12px;letter-spacing:.01em;}
+  .clamp-panel-head span{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;}
+  .clamp-row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(215,225,219,.62);transition:background .25s var(--ease);}
+  .clamp-row:last-child{border-bottom:0;}
+  .clamp-row:hover{background:var(--accent-wash);}
+  .clamp-code{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:10.5px;text-align:center;color:var(--accent-deep);background:var(--accent-wash);border:1px solid var(--accent-soft);border-radius:6px;padding:4px 0;}
+  .clamp-row strong{display:block;font-size:12.5px;line-height:1.35;}
+  .clamp-row small{display:block;font-size:10.5px;color:var(--muted);margin-top:1px;}
+  .clamp-range{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9.5px;color:var(--muted);white-space:nowrap;text-align:right;}
+
+  /* admin */
+  .admin{background:var(--paper-deep);border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .admin-note-line{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px;}
+  .admin-jump{display:flex;flex-wrap:wrap;gap:7px;margin:-24px 0 30px;}
+  .admin-jump a{
+    display:inline-flex;align-items:center;gap:7px;text-decoration:none;
+    font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;
+    font-size:9.5px;letter-spacing:.06em;color:var(--accent-deep);
+    background:rgba(255,255,255,.55);border:1px solid var(--line);border-radius:999px;padding:7px 11px;
+    transition:background .3s var(--ease),border-color .3s var(--ease),transform .3s var(--ease);
+  }
+  .admin-jump a::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);}
+  .admin-jump a:hover{background:var(--surface);border-color:var(--accent-soft);transform:translateY(-1px);}
+  .deploy-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .deploy-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:24px;transition:border-color .4s var(--ease),box-shadow .4s var(--ease);}
+  .deploy-card:hover{border-color:var(--line-strong);box-shadow:var(--shadow-soft);}
+  .deploy-card h3{font-size:17px;letter-spacing:-.02em;margin:0 0 4px;}
+  .deploy-card .sub{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9.5px;letter-spacing:.11em;color:var(--muted);text-transform:uppercase;}
+  .deploy-card ol{list-style:none;counter-reset:item;margin:18px 0 0;padding:0;display:grid;gap:9px;}
+  .deploy-card li{position:relative;padding-left:27px;font-size:12.5px;line-height:1.65;color:var(--muted);}
+  .deploy-card li::before{counter-increment:item;content:counter(item,decimal-leading-zero);position:absolute;left:0;top:1px;font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9px;color:var(--accent);}
+  .inline-code{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:11px;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--ink-soft);white-space:nowrap;}
+  .sequence{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin-top:26px;}
+  .seq-item{position:relative;background:rgba(255,255,255,.46);border:1px solid var(--line);border-radius:12px;padding:15px 12px 13px;transition:background .3s var(--ease),border-color .3s var(--ease);}
+  .seq-item:hover{background:var(--surface);border-color:var(--line-strong);}
+  .seq-no{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9px;color:var(--accent);}
+  .seq-item strong{display:block;font-size:12px;line-height:1.4;margin-top:7px;}
+  .seq-item small{display:block;font-size:10px;line-height:1.45;color:var(--muted);margin-top:2px;}
+  .schema-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:30px;}
+  .schema-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:24px;}
+  .schema-card.need{border-color:var(--accent-soft);background:linear-gradient(180deg,var(--accent-wash),var(--surface) 58%);}
+  .pill{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 9px;font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;}
+  .pill.ok{background:var(--paper);border:1px solid var(--line);color:var(--muted);}
+  .pill.need{background:var(--accent);color:#fff;}
+  .pill-dot{width:5px;height:5px;border-radius:50%;background:currentColor;}
+  .schema-card h3{font-size:18px;letter-spacing:-.02em;margin:14px 0 12px;}
+  .schema-card ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;}
+  .schema-card li{position:relative;padding-left:17px;font-size:12.5px;line-height:1.55;color:var(--muted);}
+  .schema-card li::before{content:"";position:absolute;left:0;top:.55em;width:5px;height:5px;border-radius:50%;background:var(--line-strong);}
+  .schema-card.need li::before{background:var(--accent);}
+  .discipline{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px;}
+  .discipline-item{background:rgba(255,255,255,.5);border-left:2px solid var(--accent);padding:14px 15px;}
+  .discipline-item strong{display:block;font-size:12px;margin-bottom:3px;}
+  .discipline-item span{font-size:11px;line-height:1.55;color:var(--muted);}
+  .check-card{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:24px;}
+  .check-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:16px;}
+  .check-head h3{font-size:16px;letter-spacing:-.02em;margin:0;}
+  .check-count{font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent-deep);}
+  .check-list{display:grid;grid-template-columns:1fr 1fr;gap:10px 26px;}
+  .check{display:flex;align-items:flex-start;gap:10px;font-size:12.5px;line-height:1.55;color:var(--muted);cursor:pointer;}
+  .check input{appearance:none;-webkit-appearance:none;width:16px;height:16px;flex:0 0 auto;margin-top:2px;border:1px solid var(--line-strong);border-radius:5px;background:var(--surface);position:relative;cursor:pointer;transition:background .25s var(--ease),border-color .25s var(--ease);}
+  .check input:checked{background:var(--accent);border-color:var(--accent);}
+  .check input:checked::after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);}
+  .check input:checked + span{color:var(--ink-soft);text-decoration:line-through;text-decoration-color:var(--line-strong);}
+  .progress-track{height:3px;border-radius:999px;background:var(--paper);margin-top:18px;overflow:hidden;}
+  .progress-fill{display:block;height:100%;width:0;background:var(--accent);transition:width .5s var(--ease);}
+
+  /* admin cfg + schema guide */
+  .cfg-layout{display:grid;grid-template-columns:.86fr 1.14fr;gap:14px;margin-top:34px;align-items:start;}
+  .cfg-copy{background:rgba(255,255,255,.5);border:1px solid var(--line);border-radius:var(--radius-lg);padding:24px;}
+  .cfg-copy h3{font-size:18px;letter-spacing:-.02em;margin:0 0 8px;}
+  .cfg-copy p{margin:0;font-size:12.5px;line-height:1.7;color:var(--muted);}
+  .cfg-copy ul{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:7px;}
+  .cfg-copy li{position:relative;padding-left:15px;font-size:11.5px;line-height:1.6;color:var(--muted);}
+  .cfg-copy li::before{content:"";position:absolute;left:0;top:.55em;width:5px;height:5px;border-radius:50%;background:var(--accent);}
+  .code-shell{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-soft);}
+  .code-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-bottom:1px solid var(--line);}
+  .code-head span{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+  .code-head button{
+    border:1px solid var(--line);background:var(--paper);color:var(--accent-deep);
+    font-size:9.5px;border-radius:6px;padding:4px 8px;white-space:nowrap;
+    transition:background .25s var(--ease),border-color .25s var(--ease);
+  }
+  .code-head button:hover{background:var(--accent-wash);border-color:var(--accent-soft);}
+  .code-body{padding:16px 17px;overflow:auto;background:#f5f8f5;border-bottom:1px solid var(--line);}
+  .code-body pre{margin:0;font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:11px;line-height:1.8;color:var(--ink-soft);white-space:pre-wrap;overflow-wrap:anywhere;}
+  .code-body .cmt{color:#7d8d85;}
+  .code-body .kw{color:var(--accent-deep);font-weight:600;}
+  .code-body .str{color:#2f5d8a;}
+  .code-foot{padding:10px 15px;font-size:10px;line-height:1.6;color:var(--muted);}
+  .cfg-note{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:13px 15px;background:var(--accent-wash);border:1px solid var(--accent-soft);border-radius:12px;font-size:11.5px;line-height:1.65;color:var(--ink-soft);}
+  .cfg-note strong{color:var(--accent-deep);white-space:nowrap;}
+  .schema-guide{margin-top:34px;background:rgba(255,255,255,.5);border:1px solid var(--line);border-radius:var(--radius-lg);padding:24px;}
+  .guide-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:18px;}
+  .guide-head h3{font-size:20px;letter-spacing:-.03em;margin:0;}
+  .guide-head p{margin:0;max-width:52ch;font-size:11.5px;line-height:1.7;color:var(--muted);}
+  .guide-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .guide-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;}
+  .guide-label{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);}
+  .guide-card h4{font-size:15.5px;letter-spacing:-.02em;margin:7px 0 12px;}
+  .guide-card ol{list-style:none;counter-reset:item;margin:0;padding:0;display:grid;gap:8px;}
+  .guide-card li{position:relative;padding-left:24px;font-size:11.5px;line-height:1.6;color:var(--muted);}
+  .guide-card li::before{counter-increment:item;content:counter(item,decimal-leading-zero);position:absolute;left:0;top:1px;font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:8.5px;color:var(--accent);}
+  .guide-card pre{margin:12px 0 0;padding:12px 13px;background:#f5f8f5;border:1px solid var(--line);border-radius:9px;overflow:auto;font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:10px;line-height:1.75;color:var(--ink-soft);white-space:pre-wrap;overflow-wrap:anywhere;}
+  .guide-note{margin:10px 0 0;font-size:10.5px;line-height:1.6;color:var(--muted);}
+  .guide-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+  .legend{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:var(--muted);}
+  .legend i{width:7px;height:7px;border-radius:2px;display:inline-block;}
+  .legend.blue i{background:#2f5d8a;}
+  .legend.green i{background:var(--accent);}
+  .legend.red i{background:#a34b3d;}
+  .guide-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;}
+  .guide-action{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 13px;}
+  .guide-action strong{display:block;font-size:10.5px;margin-bottom:3px;}
+  .guide-action span{font-size:9.5px;line-height:1.5;color:var(--muted);}
+  .schema-warning{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:13px 15px;background:#f7f4ed;border:1px solid #e3dbc9;border-radius:12px;font-size:11.5px;line-height:1.65;color:var(--ink-soft);}
+  .schema-warning strong{color:#7a5a26;white-space:nowrap;}
+
+  /* faq */
+  .faq-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;align-items:start;}
+  details.faq{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;transition:border-color .3s var(--ease),box-shadow .3s var(--ease);}
+  details.faq:hover{border-color:var(--line-strong);}
+  details.faq[open]{border-color:var(--accent-soft);box-shadow:var(--shadow-soft);}
+  details.faq summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 19px;font-size:13.5px;font-weight:600;line-height:1.45;letter-spacing:-.01em;}
+  details.faq summary::-webkit-details-marker{display:none;}
+  details.faq[open] summary{color:var(--accent-deep);}
+  .faq-plus{position:relative;width:17px;height:17px;flex:0 0 auto;}
+  .faq-plus::before,.faq-plus::after{content:"";position:absolute;background:var(--accent);border-radius:2px;transition:transform .3s var(--ease);}
+  .faq-plus::before{left:0;top:7.5px;width:17px;height:1.5px;}
+  .faq-plus::after{left:7.5px;top:0;width:1.5px;height:17px;}
+  details[open] .faq-plus::after{transform:scaleY(0);}
+  .faq-body{padding:0 19px 18px;font-size:12.5px;line-height:1.75;color:var(--muted);}
+
+  /* footer */
+  .site-footer{padding:64px 0 34px;border-top:1px solid var(--line);background:var(--paper);}
+  .footer-grid{display:grid;grid-template-columns:1.5fr .8fr .8fr;gap:48px;}
+  .footer-wordmark{font-family:"Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;font-size:clamp(56px,8vw,102px);font-weight:800;line-height:.82;letter-spacing:-.07em;color:var(--ink);}
+  .footer-wordmark span{color:var(--accent);}
+  .footer-meta{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9.5px;line-height:1.9;letter-spacing:.04em;color:var(--muted);margin-top:18px;}
+  .footer-col h4{font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;font-weight:500;}
+  .footer-col a,.footer-col p{display:block;font-size:12.5px;color:var(--ink-soft);text-decoration:none;margin:0 0 7px;line-height:1.6;}
+  .footer-col a:hover{color:var(--accent-deep);}
+  .footer-contact{border-bottom:1px solid var(--accent-soft);display:inline-block!important;color:var(--accent-deep)!important;}
+  .footer-bottom{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:46px;padding-top:16px;border-top:1px solid var(--line);font-family:"Cascadia Mono","Cascadia Code",Consolas,monospace;font-size:9px;letter-spacing:.05em;color:var(--muted);}
+  .to-top{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:var(--accent-deep);padding:6px 0;}
+  .to-top:hover{gap:10px;}
+
+  @media (max-width:1040px){
+    .main-nav{display:none;}
+    .header-badge{margin-left:auto;}
+    .menu-toggle{display:block;margin-left:0;}
+    .hero-grid{grid-template-columns:1fr;gap:52px;}
+    .hero-copy{max-width:680px;}
+    .hero-visual{max-width:540px;width:100%;margin-inline:auto;min-height:0;}
+    .spec-stamp{right:-6px;bottom:-22px;}
+    .feature-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+    .clamp-layout{grid-template-columns:1fr;gap:36px;}
+    .clamp-panel{position:static;}
+    .sequence{grid-template-columns:repeat(4,minmax(0,1fr));}
+  }
+  @media (max-width:820px){
+    .wrap{width:calc(100% - 34px);}
+    .hero{padding:52px 0 48px;}
+    .hero h1{font-size:clamp(36px,9vw,54px);}
+    .lede{font-size:15.5px;}
+    .section{padding:68px 0;}
+    .section-head{grid-template-columns:1fr;gap:8px;margin-bottom:32px;}
+    .section-num{padding-top:0;}
+    .start-grid{grid-template-columns:1fr;}
+    .step-card{min-height:0;}
+    .deploy-grid,.schema-grid{grid-template-columns:1fr;}
+    .cfg-layout,.guide-grid{grid-template-columns:1fr;}
+    .guide-actions{grid-template-columns:1fr 1fr;}
+    .discipline{grid-template-columns:1fr 1fr;}
+    .check-list{grid-template-columns:1fr;}
+    .faq-grid{grid-template-columns:1fr;}
+    .footer-grid{grid-template-columns:1fr 1fr;gap:32px;}
+    .footer-brand{grid-column:1 / -1;}
+  }
+  @media (max-width:640px){
+    .header-inner{height:62px;gap:12px;}
+    .mobile-menu{top:62px;}
+    .brand-sub{display:none;}
+    .header-badge{display:none;}
+    .hero-visual{padding-bottom:8px;}
+    .spec-stamp{position:static;width:100%;margin-top:10px;}
+    .feature-grid{grid-template-columns:1fr 1fr;gap:9px;}
+    .feature-card{min-height:126px;padding:15px 13px 13px;}
+    .feature-card h3{font-size:13px;}
+    .feature-card p{font-size:11.5px;}
+    .feature-toolbar{align-items:stretch;}
+    .feature-tools{width:100%;justify-content:space-between;}
+    .search-box{flex:1;width:auto;}
+    .sequence{grid-template-columns:1fr 1fr;}
+    .discipline{grid-template-columns:1fr;}
+    .guide-actions{grid-template-columns:1fr;}
+    .schema-guide,.cfg-copy{padding:19px;}
+    .clamp-row{grid-template-columns:46px minmax(0,1fr);padding:11px 14px;}
+    .clamp-range{grid-column:2;text-align:left;margin-top:-2px;}
+    .footer-grid{grid-template-columns:1fr;}
+    .footer-bottom{align-items:flex-start;flex-direction:column;gap:8px;}
+    .btn-secondary{padding:11px 17px;}
+  }
+  @media (max-width:430px){
+    .feature-grid{grid-template-columns:1fr;}
+    .feature-card{min-height:0;}
+    .hero h1{font-size:34px;}
+    .step-card{padding:22px 19px;}
+    .deploy-card,.schema-card,.check-card{padding:19px;}
+    .mobile-menu.open{grid-template-columns:1fr;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto;}
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;}
+    .reveal{opacity:1;transform:none;}
+    .scroll-progress span{animation:none;transform:scaleX(1);}
+  }
+  @media print{
+    .site-header,.hero-visual,.feature-toolbar,.menu-toggle,.mobile-menu,.to-top,.scroll-progress,.skip-link{display:none!important;}
+    body{background:#fff;}
+    .section{padding:28px 0;break-inside:avoid;}
+    .reveal{opacity:1!important;transform:none!important;}
+    .feature-grid{grid-template-columns:repeat(3,1fr);}
+    details.faq{break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+<div class="scroll-progress" aria-hidden="true"><span></span></div>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="返回顶部">
+      <span class="brand-mark">SSP</span>
+      <span>
+        <span class="brand-name">型钢构件及支吊架</span>
+        <span class="brand-sub">MODEL GENERATOR · 使用指南</span>
+      </span>
+    </a>
+    <nav class="main-nav" aria-label="页面导航">
+      <a class="nav-link" href="#start">开始使用</a>
+      <a class="nav-link" href="#features">功能地图</a>
+      <a class="nav-link" href="#clamp">管夹</a>
+      <a class="nav-link" href="#admin">管理员</a>
+      <a class="nav-link" href="#faq">常见问题</a>
+    </nav>
+    <span class="header-badge">V1.1.2 · OPM 2024</span>
+    <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="mobileMenu" aria-label="打开导航菜单">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="mobile-menu" id="mobileMenu">
+    <a href="#start">开始使用</a>
+    <a href="#features">功能地图</a>
+    <a href="#clamp">放置管夹</a>
+    <a href="#admin">管理员部署</a>
+    <a href="#faq">常见问题</a>
+    <a href="#top">返回顶部</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <div class="kicker"><span class="kicker-dot"></span>OpenPlant Modeler 2024 · 使用指南</div>
+        <h1>把型钢与支吊架，<br><span class="mark">放进同一套工作流。</span></h1>
+        <p class="lede">面向设计人员与项目管理员：加载、建模、预览、统计，以及工作集部署。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#start">
+            三分钟上手
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M6 4h6v6"/></svg>
+            </span>
+          </a>
+          <a class="btn btn-secondary" href="#features">浏览功能</a>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="drawing-shell">
+          <div class="drawing-core">
+            <div class="drawing-top"><span>支持节点 / TYP.</span><span>SSP · 01</span></div>
+            <svg viewBox="0 0 520 440" role="img" aria-label="管道 U 形管夹技术示意图">
+              <defs>
+                <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+                  <path d="M24 0H0V24" fill="none" stroke="#dce6e0" stroke-width=".7"/>
+                </pattern>
+                <clipPath id="pipeClip"><rect x="95" y="158" width="335" height="124" rx="0"/></clipPath>
+              </defs>
+              <rect width="520" height="440" fill="url(#grid)"/>
+              <!-- pipe -->
+              <rect x="95" y="158" width="335" height="124" fill="#eff7f3"/>
+              <line x1="95" y1="158" x2="430" y2="158" stroke="#36564c" stroke-width="1.3"/>
+              <line x1="95" y1="282" x2="430" y2="282" stroke="#36564c" stroke-width="1.3"/>
+              <ellipse cx="95" cy="220" rx="28" ry="62" fill="none" stroke="#36564c" stroke-width="1.3"/>
+              <ellipse cx="430" cy="220" rx="28" ry="62" fill="none" stroke="#36564c" stroke-width="1.3"/>
+              <line x1="50" y1="220" x2="472" y2="220" stroke="#8fa39a" stroke-width=".8" stroke-dasharray="7 6"/>
+              <!-- clamp -->
+              <g stroke="#0c6b5b" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path class="draw" d="M219 158 A41 41 0 0 1 301 158" stroke-width="2.2"/>
+                <path class="draw" d="M219 158 V300 M301 158 V300" stroke-width="2.2"/>
+                <path d="M206 300 H314" stroke-width="2.2"/>
+                <rect x="211" y="289" width="15" height="8" rx="2" fill="#d7ece4"/>
+                <rect x="294" y="289" width="15" height="8" rx="2" fill="#d7ece4"/>
+                <circle cx="228" cy="316" r="2.2" fill="#0c6b5b" stroke="none"/>
+                <circle cx="292" cy="316" r="2.2" fill="#0c6b5b" stroke="none"/>
+              </g>
+              <line x1="250" y1="300" x2="250" y2="316" stroke="#0c6b5b" stroke-width="1"/>
+              <line x1="270" y1="300" x2="270" y2="316" stroke="#0c6b5b" stroke-width="1"/>
+              <!-- detail section -->
+              <g stroke="#36564c" fill="none">
+                <circle cx="402" cy="88" r="55" stroke-width="1.1"/>
+                <circle cx="402" cy="88" r="39" stroke-width="1.1"/>
+                <path d="M367 72 A41 41 0 0 1 437 72" stroke="#0c6b5b" stroke-width="2"/>
+                <path d="M347 116 L372 100" stroke="#8fa39a" stroke-width=".9" stroke-dasharray="4 4"/>
+              </g>
+              <text x="402" y="155" text-anchor="middle" fill="#63736c" font-family="Cascadia Mono, Consolas, monospace" font-size="8">SECTION A–A</text>
+              <!-- dimensions -->
+              <g stroke="#73867d" stroke-width=".9" fill="none">
+                <line x1="472" y1="158" x2="472" y2="282"/>
+                <line x1="466" y1="158" x2="478" y2="158"/>
+                <line x1="466" y1="282" x2="478" y2="282"/>
+                <line x1="95" y1="350" x2="430" y2="350"/>
+                <line x1="95" y1="344" x2="95" y2="356"/>
+                <line x1="430" y1="344" x2="430" y2="356"/>
+                <line x1="260" y1="158" x2="260" y2="120" stroke-dasharray="3 4"/>
+                <line x1="260" y1="120" x2="196" y2="120" stroke-dasharray="3 4"/>
+              </g>
+              <text x="486" y="224" fill="#63736c" font-family="Cascadia Mono, Consolas, monospace" font-size="10">H</text>
+              <text x="258" y="342" fill="#63736c" font-family="Cascadia Mono, Consolas, monospace" font-size="10" text-anchor="middle">L</text>
+              <text x="191" y="116" fill="#63736c" font-family="Cascadia Mono, Consolas, monospace" font-size="9" text-anchor="end">DN 100</text>
+              <text x="260" y="372" fill="#0c6b5b" font-family="Cascadia Mono, Consolas, monospace" font-size="9" text-anchor="middle">U-BOLT</text>
+              <!-- small marks -->
+              <g fill="#8fa39a">
+                <circle cx="118" cy="392" r="1.4"/><circle cx="130" cy="392" r="1.4"/><circle cx="142" cy="392" r="1.4"/>
+              </g>
+              <text x="154" y="396" fill="#8fa39a" font-family="Cascadia Mono, Consolas, monospace" font-size="8">PIPE SUPPORT / TYPICAL DETAIL</text>
+            </svg>
+            <div class="drawing-bottom"><span>单位 · mm</span><span>比例 · 示意</span></div>
+          </div>
+        </div>
+        <div class="spec-stamp">
+          <div class="stamp-head"><span>当前版本</span><strong>V1.1.2</strong></div>
+          <dl>
+            <div><dt>可用功能</dt><dd>42</dd></div>
+            <div><dt>管夹类型</dt><dd>9</dd></div>
+            <div><dt>型钢规格</dt><dd>1144</dd></div>
+          </dl>
+          <div class="stamp-foot">OPENPLANT MODELER 2024</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="start">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="section-num">01</div>
+        <div>
+          <h2>三分钟上手</h2>
+          <p>先确认插件已加载，再打开工作区；之后所有功能都从首页进入。管理员已完成部署时，可以直接从第二步开始。</p>
+        </div>
+      </div>
+
+      <div class="start-grid">
+        <article class="step-card reveal" style="--d:.04s">
+          <div class="step-no">STEP 01</div>
+          <h3>确认加载</h3>
+          <p>启动 OPM 时插件会自动加载。临时使用也可以在 Key-in 中手动加载一次。</p>
+          <div class="cmd">
+            <code>MDL LOAD SteelSectionProbe</code>
+            <button type="button" data-copy="MDL LOAD SteelSectionProbe" aria-label="复制加载命令">复制</button>
+          </div>
+        </article>
+
+        <article class="step-card reveal" style="--d:.12s">
+          <div class="step-no">STEP 02</div>
+          <h3>打开工作区</h3>
+          <p>执行命令打开停靠面板。首次使用需要完成激活，之后会直接回到首页。</p>
+          <div class="cmd">
+            <code>STEELPROBE SHOW</code>
+            <button type="button" data-copy="STEELPROBE SHOW" aria-label="复制打开命令">复制</button>
+          </div>
+        </article>
+
+        <article class="step-card reveal" style="--d:.2s">
+          <div class="step-no">STEP 03</div>
+          <h3>选择功能</h3>
+          <p>在首页按分类、搜索或星标定位功能；点取、预览、确认，三步完成建模。</p>
+          <div class="step-note">参数改动后：先“更新预览”，再“确定生成”</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="section-num">02</div>
+        <div>
+          <h2>功能地图</h2>
+          <p>42 项功能，覆盖建模、支吊架与查询统计。用分类或关键词快速定位，不必记住菜单层级。</p>
+        </div>
+      </div>
+
+      <div class="feature-toolbar reveal">
+        <div class="feature-filters" role="group" aria-label="按分类筛选功能">
+          <button class="filter-btn active" type="button" data-filter="all" aria-pressed="true">全部 42</button>
+          <button class="filter-btn" type="button" data-filter="modeling" aria-pressed="false">建模 21</button>
+          <button class="filter-btn" type="button" data-filter="support" aria-pressed="false">支吊架 18</button>
+          <button class="filter-btn" type="button" data-filter="stats" aria-pressed="false">查询 3</button>
+        </div>
+        <div class="feature-tools">
+          <label class="search-box">
+            <span class="sr-only">搜索功能</span>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4" stroke-linecap="round"/></svg>
+            <input id="featureSearch" type="search" placeholder="搜索功能，例如：管夹、人孔、烟囱…" autocomplete="off">
+          </label>
+          <span class="feature-count" id="featureCount" aria-live="polite">显示 42 / 42</span>
+        </div>
+      </div>
+
+      <div class="feature-grid" id="featureGrid">
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">01</span><span class="feature-cat">建模</span></div><h3>型钢生成</h3><p>7 类型钢、1144 规格；二维截面放置或三维路径扫掠。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">02</span><span class="feature-cat">建模</span></div><h3>普通钢结构围栏</h3><p>直线、圆弧、螺旋与混合路径；立柱、横杆、踢脚板。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">03</span><span class="feature-cat">建模</span></div><h3>罐体盘梯生成</h3><p>梯梁、踏步、休息平台与内外栏杆一次生成。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">04</span><span class="feature-cat">建模</span></div><h3>水箱爬梯</h3><p>角钢框架、梯腿、加强撑与圆钢踏步。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">05</span><span class="feature-cat">建模</span></div><h3>墙面爬梯</h3><p>立柱、横担、墙板与护笼；支持参考线。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">06</span><span class="feature-cat">建模</span></div><h3>磁翻板液位计</h3><p>接口、筒体、法兰、翻片与刻度完整建模。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">07</span><span class="feature-cat">建模</span></div><h3>设备图层与颜色</h3><p>批量统一设备内部图形的图层与颜色。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">08</span><span class="feature-cat">建模</span></div><h3>CEL 构件放置</h3><p>浏览 CEL 库、真实预览、单次或连续放置。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">09</span><span class="feature-cat">建模</span></div><h3>阀门执行机构</h3><p>选择 CEL 外形，通过官方流程安装到阀门。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">10</span><span class="feature-cat">建模</span></div><h3>阀门替换</h3><p>原生阀门入口直接使用工作集 CEL 阀体。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">11</span><span class="feature-cat">建模</span></div><h3>花篮螺栓</h3><p>M10～M110 的花篮螺母、拉杆与卸扣装配。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">12</span><span class="feature-cat">建模</span></div><h3>锥形风帽</h3><p>14K117-3 短管、内外锥、雨帽、法兰与支撑。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">13</span><span class="feature-cat">建模</span></div><h3>烟囱底座</h3><p>基础、预埋板、加劲肋、地脚螺栓与检修门。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">14</span><span class="feature-cat">建模</span></div><h3>烟囱拉索</h3><p>排气筒、拉索、绳眼、锚墩与基础；含材料统计。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">15</span><span class="feature-cat">建模</span></div><h3>外贴式仪表</h3><p>在直管外壁放置温度计、密度计并挂接母管。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">16</span><span class="feature-cat">建模</span></div><h3>管道标高对齐</h3><p>管底、中心、管顶对齐；支持锁 Z 立管伸缩。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">17</span><span class="feature-cat">建模</span></div><h3>罐壁人孔</h3><p>DN450～600，吊杆式或铰链式，带完整紧固件。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">18</span><span class="feature-cat">建模</span></div><h3>实体管口</h3><p>CL150 法兰管口，六向放置，可选螺栓孔。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">19</span><span class="feature-cat">建模</span></div><h3>方形人孔</h3><p>筒体、盖板、四只把手；整体一个 Cell。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">20</span><span class="feature-cat">建模</span></div><h3>灭火器箱</h3><p>XMDDG 三种箱型、灭火剂类型与两具灭火器外观。</p></article>
+        <article class="feature-card reveal" data-cat="modeling"><div class="feature-meta"><span class="feature-no">21</span><span class="feature-cat">建模</span></div><h3>轻便消防水龙柜</h3><p>柜体、观察窗、P380 卷盘、接口与喷枪。</p></article>
+
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">22</span><span class="feature-cat">支吊架</span></div><h3>弯头耳轴</h3><p>竖直/水平弯头 × 竖直/水平耳轴，四种组合。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">23</span><span class="feature-cat">支吊架</span></div><h3>放置管夹</h3><p>A1、U3、A2、A22、A24、E1、K1、T4、L2 九类。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">24</span><span class="feature-cat">支吊架</span></div><h3>支吊架组合绑定</h3><p>管夹与承重钢构组合，生成多行 ISO 引注。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">25</span><span class="feature-cat">支吊架</span></div><h3>大管支撑小管</h3><p>Q1/Q2 角钢支撑，含 U 形螺栓与承重块。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">26</span><span class="feature-cat">支吊架</span></div><h3>立管耳轴</h3><p>F6 单耳轴、F7 双耳轴、F10 小管径耳板。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">27</span><span class="feature-cat">支吊架</span></div><h3>保冷立管导向架</h3><p>L7/L8，A22/A24 管夹与 N8 连接板。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">28</span><span class="feature-cat">支吊架</span></div><h3>混凝土锚板 G2</h3><p>锚板与四套膨胀锚栓，三种安装面。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">29</span><span class="feature-cat">支吊架</span></div><h3>N1 单悬臂架</h3><p>设备生根单悬臂，支持预焊件占位。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">30</span><span class="feature-cat">支吊架</span></div><h3>N2 双悬臂架</h3><p>设备生根双悬臂，双 A/B 顶平布置。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">31</span><span class="feature-cat">支吊架</span></div><h3>N3 单三角架</h3><p>设备表面三角支撑，H 为两板中心距。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">32</span><span class="feature-cat">支吊架</span></div><h3>N4 双三角架</h3><p>双设备轴三角支撑，自动校核 N8 板净距。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">33</span><span class="feature-cat">支吊架</span></div><h3>悬臂架 D2/D3/G11</h3><p>端焊、侧焊、混凝土生根三种做法。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">34</span><span class="feature-cat">支吊架</span></div><h3>三角架 D5/D6/G12/D19</h3><p>焊接、锚固、双槽钢与端板组合。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">35</span><span class="feature-cat">支吊架</span></div><h3>L 型架 D7</h3><p>L 形与倒 L 形，四种立杆方向。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">36</span><span class="feature-cat">支吊架</span></div><h3>门型架</h3><p>D8/D13/G5/G6/D16/D20，含地脚与水平门架。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">37</span><span class="feature-cat">支吊架</span></div><h3>T 型架</h3><p>D12/G4/D15，正 T、倒 T 与水平 T。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">38</span><span class="feature-cat">支吊架</span></div><h3>垫板</h3><p>Y2 弧形垫板与弯头垫板，可选通气孔。</p></article>
+        <article class="feature-card reveal" data-cat="support"><div class="feature-meta"><span class="feature-no">39</span><span class="feature-cat">支吊架</span></div><h3>N8 连接板</h3><p>六种板型、三种工况与三种安装面。</p></article>
+
+        <article class="feature-card reveal" data-cat="stats"><div class="feature-meta"><span class="feature-no">40</span><span class="feature-cat">查询</span></div><h3>构件特性查询</h3><p>只读查看 EC、管道属性、标高与几何长度。</p></article>
+        <article class="feature-card reveal" data-cat="stats"><div class="feature-meta"><span class="feature-no">41</span><span class="feature-cat">查询</span></div><h3>直线坐标修改</h3><p>六坐标编辑、快速对齐与管道底标高贴合。</p></article>
+        <article class="feature-card reveal" data-cat="stats"><div class="feature-meta"><span class="feature-no">42</span><span class="feature-cat">查询</span></div><h3>支吊架统计</h3><p>汇总当前 DGN，导出 Excel 三表或 JSON。</p></article>
+      </div>
+
+      <div class="empty-state" id="emptyState">
+        <strong>没有匹配的功能</strong>
+        <span>换一个关键词，或切回“全部”。</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="clamp">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="section-num">03</div>
+        <div>
+          <h2>先看管夹：九种类型，一个入口</h2>
+          <p>放置管夹是使用频率最高的功能。选类型、点管道、调参数、更新预览、确定生成，五步完成。</p>
+        </div>
+      </div>
+
+      <div class="clamp-layout">
+        <div class="clamp-copy reveal">
+          <p>顶部下拉切换九种管夹，参数区随类型变化。管道已存在时，程序会优先读取真实管径与保温厚度。</p>
+          <ol class="clamp-steps">
+            <li data-step="01"><h3>选类型</h3><p>在顶部下拉切换类型；DN、保温、材料代码等参数随类型变化。</p></li>
+            <li data-step="02"><h3>点管道</h3><p>点取活动模型或参考文件中的管道、直线、多段线。A1 需要第二次左键确定开口角。</p></li>
+            <li data-step="03"><h3>调参数</h3><p>按需调整保温厚度、材料代码、按外径选择，或进入沿轴滑动微调位置。</p></li>
+            <li data-step="04"><h3>更新预览</h3><p>参数改动后先点“更新预览”；确认按钮恢复可用后再继续。</p></li>
+            <li data-step="05"><h3>确定生成</h3><p>写入支吊架清单，状态栏显示写入耗时。取消或离开页面会清理未确认预览。</p></li>
+          </ol>
+          <div class="callout">
+            <strong>塑料管按外径标称？</strong>
+            <p>勾选“按外径选择管夹”，用 63、90、110 这类外径匹配到最接近的 DN；取消勾选恢复自动识别。外径超出当前类型规格时会明确提示。</p>
+          </div>
+        </div>
+
+        <div class="clamp-panel reveal" style="--d:.1s">
+          <div class="clamp-panel-inner">
+            <div class="clamp-panel-head"><strong>九类管夹</strong><span>TYPE / RANGE</span></div>
+            <div class="clamp-row"><span class="clamp-code">A1</span><div><strong>U 型管卡</strong><small>半圆弯弧 + 双直腿，第二次左键定开口</small></div><span class="clamp-range">DN15–900</span></div>
+            <div class="clamp-row"><span class="clamp-code">U3</span><div><strong>带承重块 U 形螺栓</strong><small>立管用，带承重块与 EPDM 选项</small></div><span class="clamp-range">DN15–150</span></div>
+            <div class="clamp-row"><span class="clamp-code">A2</span><div><strong>标准 2 螺栓管夹</strong><small>保温时内孔与孔距同步放大</small></div><span class="clamp-range">DN15–750</span></div>
+            <div class="clamp-row"><span class="clamp-code">A22</span><div><strong>保冷 2 螺栓管夹</strong><small>上下承重环 + 法兰耳板</small></div><span class="clamp-range">DN15–900</span></div>
+            <div class="clamp-row"><span class="clamp-code">A24</span><div><strong>保冷 4 螺栓管夹</strong><small>四套螺栓、八只垫圈</small></div><span class="clamp-range">DN15–900</span></div>
+            <div class="clamp-row"><span class="clamp-code">E1</span><div><strong>不保温管导向架</strong><small>两根镜像立柱，可加不锈钢薄板</small></div><span class="clamp-range">DN15–900</span></div>
+            <div class="clamp-row"><span class="clamp-code">K1</span><div><strong>不保温管限位架</strong><small>两组限位块，管轴坡度 ≤5°</small></div><span class="clamp-range">1/2″–36″</span></div>
+            <div class="clamp-row"><span class="clamp-code">T4</span><div><strong>高温隔热限位管托</strong><small>对开承重板，H 由隔热层查表</small></div><span class="clamp-range">DN15–600</span></div>
+            <div class="clamp-row"><span class="clamp-code">L2</span><div><strong>最小长度保冷管托</strong><small>复用 T4 承重板与底座</small></div><span class="clamp-range">DN15–600</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section admin" id="admin">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="section-num">04</div>
+        <div>
+          <h2>管理员：一次部署，全组可用</h2>
+          <p>插件由主程序、工作集 CFG、Schema 与 CEL 资源组成。普通建模只需主程序；正式管夹、耳轴、阀门与仪表再安装对应 Schema。</p>
+        </div>
+      </div>
+
+      <div class="admin-jump reveal">
+        <a href="#cfg">工作集 CFG</a>
+        <a href="#schema-guide">Schema 检查与修改</a>
+        <a href="#checklist">上线前检查</a>
+      </div>
+
+      <div class="deploy-grid">
+        <article class="deploy-card reveal" style="--d:.04s">
+          <div class="sub">DEPLOY / LOCAL</div>
+          <h3>单机或临时使用</h3>
+          <ol>
+            <li>完全退出 OpenPlant Modeler。</li>
+            <li>把 <span class="inline-code">SteelSectionProbe.dll</span> 与同版本 PDB 放到固定目录。</li>
+            <li>在配置中登记 <span class="inline-code">MS_ADDINPATH</span>，或每次用完整路径加载。</li>
+            <li>重启 OPM，打开“阀门替换”页核对版本与路径。</li>
+          </ol>
+        </article>
+
+        <article class="deploy-card reveal" style="--d:.12s">
+          <div class="sub">DEPLOY / WORKSPACE</div>
+          <h3>随工作集分发</h3>
+          <ol>
+            <li>把 DLL 与 PDB 放到 <span class="inline-code">&lt;工作集&gt;\UsersPlugins\</span>。</li>
+            <li>在工作集 CFG 中登记 <span class="inline-code">MS_ADDINPATH</span>、<span class="inline-code">MS_MDLAPPS</span> 与 <span class="inline-code">MS_DGNAPPS</span>。</li>
+            <li>只在 Modeler 中启用；Isometrics Manager 不加载主插件。</li>
+            <li>分发工作空间，重启后核对变量与“阀门替换”页状态。</li>
+          </ol>
+        </article>
+      </div>
+
+      <div class="cfg-layout reveal" id="cfg">
+        <div class="cfg-copy">
+          <h3>工作集自动加载 CFG</h3>
+          <p>把右侧代码追加到当前工作集 CFG 末尾。插件文件放在 <span class="inline-code">&lt;工作集&gt;\UsersPlugins\</span>。</p>
+          <ul>
+            <li>先用 <span class="inline-code">EXPAND ECHO $(_USTN_WORKSETCFG)</span> 找到当前 CFG，并备份。</li>
+            <li><span class="inline-code">MS_ADDINPATH</span> 让 OPM 找到托管插件。</li>
+            <li><span class="inline-code">MS_DGNAPPS</span> 让打开 DGN 时自动加载，保存重开后参数化构件才能编辑。</li>
+            <li>只在 Modeler 中执行；Isometrics Manager 不加载主插件。</li>
+          </ul>
+          <div class="cfg-note"><strong>注意</strong><span>个人配置若用 <span class="inline-code">MS_ADDINPATH = ...</span> 整体覆盖，请改成 <span class="inline-code">MS_ADDINPATH &gt; ...</span>，否则会冲掉工作集路径。</span></div>
+        </div>
+        <div class="code-shell">
+          <div class="code-head">
+            <span>工作集 CFG · 追加到末尾</span>
+            <button type="button" data-copy-target="#cfgCode">复制代码</button>
+          </div>
+          <div class="code-body">
+<pre id="cfgCode"><span class="cmt"># 型钢构件及支吊架模型生成工具：工作集自动加载</span>
+<span class="kw">SSP_USERS_PLUGINS</span> = $(_USTN_WORKSETROOT)UsersPlugins/
+<span class="kw">%if</span> defined (OpenPlant_Product) &amp;&amp; ($(OpenPlant_Product) == <span class="str">"Modeler"</span>) &amp;&amp; exists ($(<span class="kw">SSP_USERS_PLUGINS</span>)SteelSectionProbe.dll)
+    <span class="kw">%level</span> User
+    <span class="kw">MS_ADDINPATH</span> &lt; $(<span class="kw">SSP_USERS_PLUGINS</span>)
+    <span class="kw">%level</span> WorkSet
+    <span class="kw">MS_MDLAPPS</span> &lt; $(<span class="kw">SSP_USERS_PLUGINS</span>)
+    <span class="kw">MS_DGNAPPS</span> &gt; $(<span class="kw">SSP_USERS_PLUGINS</span>)SteelSectionProbe.dll
+<span class="kw">%endif</span></pre>
+          </div>
+          <div class="code-foot">变量名可改成项目自己的名字，但每一处必须保持一致。修改前请完全退出 OPM。</div>
+        </div>
+      </div>
+
+      <div class="sequence" aria-label="推荐部署顺序">
+        <div class="seq-item"><span class="seq-no">01</span><strong>关闭 OPM</strong><small>确认进程已退出</small></div>
+        <div class="seq-item"><span class="seq-no">02</span><strong>备份</strong><small>DLL / PDB / Schema / CEL</small></div>
+        <div class="seq-item"><span class="seq-no">03</span><strong>部署主程序</strong><small>DLL 与 PDB 同版本</small></div>
+        <div class="seq-item"><span class="seq-no">04</span><strong>按需装 Schema</strong><small>管夹 / 阀门 / 仪表</small></div>
+        <div class="seq-item"><span class="seq-no">05</span><strong>放置资源</strong><small>CEL 与规格库</small></div>
+        <div class="seq-item"><span class="seq-no">06</span><strong>重启 OPM</strong><small>清除旧缓存</small></div>
+        <div class="seq-item"><span class="seq-no">07</span><strong>验证</strong><small>版本 / 路径 / 试放</small></div>
+      </div>
+
+      <div class="schema-grid">
+        <article class="schema-card reveal">
+          <span class="pill ok"><span class="pill-dot"></span>无需 Schema</span>
+          <h3>部署 DLL 即可使用</h3>
+          <ul>
+            <li>型钢生成、围栏、水箱/墙面爬梯、罐体盘梯</li>
+            <li>罐壁人孔、方形人孔、实体管口</li>
+            <li>灭火器箱、轻便消防水龙柜</li>
+            <li>花篮螺栓、锥形风帽、烟囱底座、烟囱拉索</li>
+            <li>CEL 构件放置、构件查询、直线坐标、支吊架统计</li>
+          </ul>
+        </article>
+
+        <article class="schema-card need reveal" style="--d:.08s">
+          <span class="pill need"><span class="pill-dot"></span>需要 Schema</span>
+          <h3>先安装，再放置</h3>
+          <ul>
+            <li>正式管夹、耳轴的原生编辑、随动与 ISO 引注</li>
+            <li>阀门执行机构（CEL 外形快照）</li>
+            <li>阀门 CEL 外形（球阀、蝶阀、闸阀、隔膜阀、止回阀）</li>
+            <li>就地仪表 CEL 外形</li>
+            <li>外贴式仪表及 ISO 位号</li>
+            <li>旧非参数化管夹的 ISO 引注修复</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="schema-guide reveal" id="schema-guide">
+        <div class="guide-head">
+          <h3>检查与修改 Schema</h3>
+          <p>先判断是否需要 Schema；需要时优先用图形工具。所有写入都必须在完全退出 OPM 后、先备份、先只读检查。</p>
+        </div>
+
+        <div class="guide-grid">
+          <div class="guide-card">
+            <div class="guide-label">方式 A · 图形工具</div>
+            <h4>SchemaPatcher.exe</h4>
+            <ol>
+              <li>完全退出 OPM，备份工作集 CFG、<span class="inline-code">Schemas</span>、ISO 样式和规格库。</li>
+              <li>双击 <span class="inline-code">02_Schema工具\SchemaPatcher.exe</span>。</li>
+              <li>Schema 目录选 <span class="inline-code">&lt;工作集&gt;\Standards\OpenPlant\Schemas</span>；备份目录选独立文件夹，不能放在 Schemas 里面。</li>
+              <li>按需要选“增加正式管夹 / 增加耳轴 / 增加执行机构 / 增加全部阀门 CEL / 增加就地仪表 CEL / 增加外贴式仪表 / 修复轴测图”。</li>
+              <li>点“检查（只读）”：蓝色是新增、绿色是已具备、红色是冲突。出现红色先停下处理。</li>
+              <li>点“执行修改”。工具会先备份并校验，再写入，并生成日志与收据。</li>
+              <li>重启 OPM，再检查一次，确认全部“已具备”。</li>
+            </ol>
+            <div class="guide-legend">
+              <span class="legend blue"><i></i>蓝色 · 将新增/修改</span>
+              <span class="legend green"><i></i>绿色 · 已具备</span>
+              <span class="legend red"><i></i>红色 · 冲突/错误</span>
+            </div>
+          </div>
+
+          <div class="guide-card">
+            <div class="guide-label">方式 B · 命令行</div>
+            <h4>PowerShell 脚本</h4>
+            <pre># 只读检查：不改文件
+.\Install-NativeSupportEditing.ps1 `
+  -SchemaDirectory '&lt;工作集&gt;\Standards\OpenPlant\Schemas'</pre>
+            <pre># 正式写入：先关闭 OPM
+.\Install-NativeSupportEditing.ps1 `
+  -SchemaDirectory '&lt;工作集&gt;\Standards\OpenPlant\Schemas' `
+  -BackupDirectory 'D:\Backup\SSP_Schema' `
+  -Apply</pre>
+            <p class="guide-note">按功能加 <span class="inline-code">-Features</span>：PipeClamp、Trunnion、ValveActuator、ValveCel、SurfaceInstrument、LocalInstruments、All。就地仪表用 Install-LocalInstrumentSchema.ps1。</p>
+          </div>
+        </div>
+
+        <div class="guide-actions">
+          <div class="guide-action"><strong>先预览</strong><span>不加 -Apply 只读，不改任何文件。</span></div>
+          <div class="guide-action"><strong>必须备份</strong><span>-Apply 必须配 -BackupDirectory，否则拒绝写入。</span></div>
+          <div class="guide-action"><strong>冲突拒绝</strong><span>已有项目定制内容不覆盖，不静默合并。</span></div>
+          <div class="guide-action"><strong>重启生效</strong><span>写入后重启 OPM；旧件不自动迁移。</span></div>
+        </div>
+
+        <div class="schema-warning">
+          <strong>回退</strong>
+          <span>关闭 OPM，按备份中的 <span class="inline-code">receipt.json</span> 恢复 <span class="inline-code">.bak</span>；外贴式仪表同时恢复 <span class="inline-code">style.xml</span>。如果 DGN 已含依赖新类的构件，直接回退会让旧件无法编辑，先确认测试件是否还需要保留。</span>
+        </div>
+      </div>
+
+      <div class="check-card reveal" id="checklist">
+        <div class="check-head">
+          <h3>上线前检查</h3>
+          <span class="check-count" id="checkCount">0 / 6</span>
+        </div>
+        <div class="check-list" id="deployChecks">
+          <label class="check"><input type="checkbox"><span>已确认 OPM 2024、.NET 4.8 与 x64 环境</span></label>
+          <label class="check"><input type="checkbox"><span>已完全退出 OpenPlant Modeler</span></label>
+          <label class="check"><input type="checkbox"><span>已备份 DLL、PDB、Schema、CEL 与规格库</span></label>
+          <label class="check"><input type="checkbox"><span>工作集 UsersPlugins 已更新到同一版本</span></label>
+          <label class="check"><input type="checkbox"><span>需要的 Schema 已安装，并已重启 OPM</span></label>
+          <label class="check"><input type="checkbox"><span>“阀门替换”页显示路径与版本一致</span></label>
+        </div>
+        <div class="progress-track" aria-hidden="true"><span class="progress-fill" id="checkProgress"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="section-num">05</div>
+        <div>
+          <h2>常见问题</h2>
+          <p>大多数问题集中在加载配置、点取习惯、Schema 与 CEL 缓存。先看这里，再查日志。</p>
+        </div>
+      </div>
+
+      <div class="faq-grid">
+        <details class="faq reveal">
+          <summary>输入 STEELPROBE 没有反应？<span class="faq-plus" aria-hidden="true"></span></summary>
+          <div class="faq-body">插件没有加载。先确认 DLL 所在目录已加入 <span class="inline-code">MS_ADDINPATH</span>，或使用完整路径执行 <span class="inline-code">MDL LOAD</span>。仍不行时检查安全软件是否隔离了 DLL。</div>
+        </details>
+        <details class="faq reveal">
+          <summary>重开 DGN 提示找不到 SteelSectionProbe？<span class="faq-plus" aria-hidden="true"></span></summary>
+          <div class="faq-body">这是自动加载配置缺失。登记 <span class="inline-code">MS_DGNAPPS</span>，或使用工作集 CFG 的自动加载配置。仅手动加载一次不能保证下次启动仍可用。</div>
+        </details>
+        <details class="faq reveal">
+          <summary>点取没反应，或工具自己结束？<span class="faq-plus" aria-hidden="true"></span></summary>
+          <div class="faq-body">开始点取时会清空已有选择集。不要先选中元素再点“开始点取”，而是先点“开始点取”，再到视图中点目标元素。</div>
+        </details>
+        <details class="faq reveal">
+          <summary>参考文件里的管道点不上？<span class="faq-plus" aria-hidden="true"></span></summary>
+          <div class="faq-body">打开参考附件的 <strong>Locate</strong> 开关；需要画辅助线时同时打开 <strong>Snap</strong>。参考元素只读，破坏性操作只对活动文件生效。</div>
+        </details>
+        <details class="faq reveal">
+          <summary>新建图层后显示“不可用”？<span class="faq-plus" aria-hidden="true"></span></summary>
+          <div class="faq-body">先在“设备图层与颜色”页点“刷新图层”。仍不可用时完全退出 OPM 再重开，让宿主重新读取图层集合。</div>
+        </details>
+        <details class="faq reveal">
+          <summary>点“确定生成”很慢？<span class="faq-plus" aria-hidden="true"></span></summary>
+          <div class="faq-body">通常是 DGN 内历史 ItemType 数量过多。新版本已改为固定类型名 + 实例属性，首次写库后会稳定；旧文件仍可能受历史数据影响。</div>
+        </details>
+        <details class="faq reveal">
+          <summary>阀门或仪表仍显示原厂外形？<span class="faq-plus" aria-hidden="true"></span></summary>
+          <div class="faq-body">依次检查：Schema 是否安装；规格库是否正确填写单元名；CEL 是否在工作集 Cell 目录；单元名是否完全一致。替换 CEL 后需要完全退出并重开 OPM。</div>
+        </details>
+        <details class="faq reveal">
+          <summary>ISO 引注缺失、显示问号或编号不对？<span class="faq-plus" aria-hidden="true"></span></summary>
+          <div class="faq-body">检查工作集是否安装了编号映射与轴测图 Schema；管夹描述使用 ASCII 英文以避免字体缺字。旧件不会自动转换，需要重新放置或重新保存绑定后再出图。</div>
+        </details>
+        <details class="faq reveal">
+          <summary>预览残留，删不掉？<span class="faq-plus" aria-hidden="true"></span></summary>
+          <div class="faq-body">先点“取消预览”或“结束点取”。删除失败时插件会保留所有权，可再次尝试取消或关闭页面重试。宿主异常退出后，手动删除残留的临时线即可。</div>
+        </details>
+        <details class="faq reveal">
+          <summary>授权失效或试用到期？<span class="faq-plus" aria-hidden="true"></span></summary>
+          <div class="faq-body">本插件使用离线授权。永久码不检查日期，试用码到期后会回到未激活状态；从首页“未激活”状态重新激活即可。</div>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <div class="footer-wordmark">SSP<span>.</span></div>
+        <div class="footer-meta">
+          型钢构件及支吊架模型生成工具<br>
+          OpenPlant Modeler 2024 · C# 版<br>
+          V1.1.2 · 使用指南
+        </div>
+      </div>
+      <div class="footer-col">
+        <h4>本页导航</h4>
+        <a href="#start">开始使用</a>
+        <a href="#features">功能地图</a>
+        <a href="#clamp">放置管夹</a>
+        <a href="#admin">管理员部署</a>
+        <a href="#faq">常见问题</a>
+      </div>
+      <div class="footer-col">
+        <h4>技术支持</h4>
+        <p>魏</p>
+        <a class="footer-contact" href="mailto:yo196544wobi@163.com">yo196544wobi@163.com</a>
+        <p style="margin-top:10px;color:var(--muted);font-size:11px;">反馈时请附上 OPM 版本、插件版本与复现步骤。</p>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>仅用于项目内部 · 版权归作者所有</span>
+      <a class="to-top" href="#top">返回顶部 <span aria-hidden="true">↑</span></a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* mobile menu */
+  var toggle = document.getElementById("menuToggle");
+  var menu = document.getElementById("mobileMenu");
+  if (toggle && menu) {
+    toggle.addEventListener("click", function(){
+      var open = menu.classList.toggle("open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    menu.querySelectorAll("a").forEach(function(link){
+      link.addEventListener("click", function(){
+        menu.classList.remove("open");
+        toggle.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+
+  /* reveal on enter */
+  var reveals = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+  var staticView = false;
+  var staticViewTarget = null;
+  try {
+    var params = new URLSearchParams(window.location.search);
+    staticView = params.has("static");
+    staticViewTarget = params.get("view");
+  } catch (e) {}
+  if (staticView) {
+    reveals.forEach(function(el){ el.classList.add("is-in"); });
+    if (staticViewTarget) {
+      document.documentElement.style.scrollBehavior = "auto";
+      var target = document.getElementById(staticViewTarget);
+      if (target) window.scrollTo(0, target.offsetTop - 68);
+    }
+  } else if ("IntersectionObserver" in window) {
+    var revealObserver = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-in");
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+    reveals.forEach(function(el){ revealObserver.observe(el); });
+  } else {
+    reveals.forEach(function(el){ el.classList.add("is-in"); });
+  }
+
+  /* scrollspy */
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll(".nav-link"));
+  var sections = Array.prototype.slice.call(document.querySelectorAll("main section[id]"));
+  if ("IntersectionObserver" in window && sections.length) {
+    var spy = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (!entry.isIntersecting) return;
+        var id = "#" + entry.target.id;
+        navLinks.forEach(function(link){
+          link.classList.toggle("active", link.getAttribute("href") === id);
+        });
+      });
+    }, { rootMargin: "-38% 0px -56% 0px", threshold: 0 });
+    sections.forEach(function(section){ spy.observe(section); });
+  }
+
+  /* feature filter + search */
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".feature-card"));
+  var filterButtons = Array.prototype.slice.call(document.querySelectorAll(".filter-btn"));
+  var search = document.getElementById("featureSearch");
+  var count = document.getElementById("featureCount");
+  var empty = document.getElementById("emptyState");
+  var activeFilter = "all";
+
+  function applyFilter(){
+    var query = search ? search.value.trim().toLowerCase() : "";
+    var visible = 0;
+    cards.forEach(function(card){
+      var matchesCategory = activeFilter === "all" || card.getAttribute("data-cat") === activeFilter;
+      var text = card.textContent.toLowerCase();
+      var matchesQuery = !query || text.indexOf(query) !== -1;
+      var show = matchesCategory && matchesQuery;
+      card.classList.toggle("hidden", !show);
+      if (show) visible++;
+    });
+    if (count) count.textContent = "显示 " + visible + " / " + cards.length;
+    if (empty) empty.style.display = visible ? "none" : "block";
+  }
+
+  filterButtons.forEach(function(button){
+    button.addEventListener("click", function(){
+      activeFilter = button.getAttribute("data-filter") || "all";
+      filterButtons.forEach(function(other){
+        var isActive = other === button;
+        other.classList.toggle("active", isActive);
+        other.setAttribute("aria-pressed", isActive ? "true" : "false");
+      });
+      applyFilter();
+    });
+  });
+  if (search) search.addEventListener("input", applyFilter);
+
+  /* copy commands */
+  document.querySelectorAll("[data-copy]").forEach(function(button){
+    button.addEventListener("click", function(){
+      var targetSelector = button.getAttribute("data-copy-target");
+      var target = targetSelector ? document.querySelector(targetSelector) : null;
+      var text = target ? target.innerText : (button.getAttribute("data-copy") || "");
+      var original = button.textContent;
+      function done(message){
+        button.textContent = message;
+        window.setTimeout(function(){ button.textContent = original; }, 1400);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function(){ done("已复制"); }, function(){ done("请手动复制"); });
+      } else {
+        done("请手动复制");
+      }
+    });
+  });
+
+  /* deployment checklist */
+  var checks = Array.prototype.slice.call(document.querySelectorAll("#deployChecks input[type=checkbox]"));
+  var checkCount = document.getElementById("checkCount");
+  var checkProgress = document.getElementById("checkProgress");
+  function updateChecks(){
+    var done = checks.filter(function(input){ return input.checked; }).length;
+    if (checkCount) checkCount.textContent = done + " / " + checks.length;
+    if (checkProgress) checkProgress.style.width = (checks.length ? (done / checks.length * 100) : 0) + "%";
+  }
+  checks.forEach(function(input){ input.addEventListener("change", updateChecks); });
+  updateChecks();
+})();
+</script>
+</body>
+</html>
