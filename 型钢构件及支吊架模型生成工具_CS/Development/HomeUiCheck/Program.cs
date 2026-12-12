@@ -27,7 +27,7 @@ namespace SteelSectionProbe
     page.SelectionChanged+=selected=>((Button)root.FindName("HomeEnterButton")).IsEnabled=selected;
     page.StatusRequested+=(text,error)=>((TextBlock)root.FindName("StatusText")).Text=text;
     Arrange(root,400,880);
-    Check(((TextBlock)page.FindName("TotalText")).Text=="40","真实模块数量");
+    Check(((TextBlock)page.FindName("TotalText")).Text==HomeFeatureCatalog.All().Count(feature=>feature.IsReady).ToString(),"真实模块数量");
     Check(((FrameworkElement)page.FindName("HeaderBand")).ActualHeight==159,"原型头部159");
     Check(((FrameworkElement)page.FindName("ToolbarBand")).ActualHeight==131,"原型工具栏131");
     Check(((FrameworkElement)page.FindName("HomeStatsBand")).ActualHeight==47,"原型统计带47");
@@ -57,11 +57,14 @@ namespace SteelSectionProbe
     Save(root,Path.Combine(output,"home-support-400-880.png"),400,880);
     Click(page,"StatsTab");Arrange(root,400,880);
     var queryList=(ItemsControl)page.FindName("StatsList");
-    Check(queryList.Items.Count==3,"查询分类包含三个入口");
+    Check(queryList.Items.Count==4,"查询分类包含四个入口");
     search.Text="直线坐标";Arrange(root,400,880);Check(queryList.Items.Count==1,"直线坐标模块可搜索");
     Descendant<Button>(queryList.ItemContainerGenerator.ContainerFromIndex(0)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     requested=null;page.EnterSelected();Check(requested=="line-coordinates","直线坐标导航PageId");
     Save(root,Path.Combine(output,"home-line-coordinates-400-880.png"),400,880);search.Clear();
+    search.Text="管嘴位号";Arrange(root,400,880);Check(queryList.Items.Count==1,"管嘴位号刷新可在查询分类搜索");
+    Descendant<Button>(queryList.ItemContainerGenerator.ContainerFromIndex(0)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    requested=null;page.EnterSelected();Check(requested=="nozzle-tag-refresh","管嘴位号刷新导航PageId");search.Clear();
     Click(page,"FavTab");Arrange(root,400,880);Check(((ItemsControl)page.FindName("SupportList")).Items.Count==1,"星级收藏过滤");
     Click(page,"AllTab");Click(page,"DetailToggle");Click(page,"FrequentSort");Arrange(root,400,880);Check(page.ShowRanks,"频次模式显示排行");Check(Descendants<Border>(((ItemsControl)page.FindName("ModelingList")).ItemContainerGenerator.ContainerFromIndex(0)).First(border=>border.Name=="RankBadge").Visibility==Visibility.Visible,"频次卡片真实排行可见");Save(root,Path.Combine(output,"home-frequency-400-880.png"),400,880);
     Click(page,"NameSort");Arrange(root,400,880);Check(((ComboBox)page.FindName("SortBox")).SelectedIndex==3,"名称排序UI");
@@ -103,8 +106,9 @@ namespace SteelSectionProbe
   {
    Click(page,"RecentSort");Arrange(root,400,880);
    var list=(ItemsControl)page.FindName("SortedList");
-    Check(list.Items.Count==40,"最近列表包含全部可用模块");
-    Check(list.Items.Cast<HomeCardItem>().Select(item=>item.PageId).Distinct().Count()==40,"最近列表每模块仅出现一次");
+   int readyCount=HomeFeatureCatalog.All().Count(feature=>feature.IsReady);
+   Check(list.Items.Count==readyCount,"最近列表包含全部可用模块");
+   Check(list.Items.Cast<HomeCardItem>().Select(item=>item.PageId).Distinct().Count()==readyCount,"最近列表每模块仅出现一次");
    foreach(string name in new[]{"RecentSection","ModelingSection","SupportSection","StatsSection","PlannedSection"})
     Check(((FrameworkElement)page.FindName(name)).Visibility==Visibility.Collapsed,"最近模式隐藏旧分区 "+name);
    var ids=list.Items.Cast<HomeCardItem>().Select(item=>item.PageId).ToArray();
@@ -125,7 +129,8 @@ namespace SteelSectionProbe
    string requested=null;page.FeatureRequested+=id=>requested=id;page.EnterSelected();Check(requested==((HomeCardItem)list.Items[0]).PageId,"全局列表仍可选择进入");
    var reset=Descendants<Button>(page).First(button=>button.ToolTip!=null&&button.ToolTip.ToString().StartsWith("重置筛选与排序"));reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Arrange(root,400,880);
    HomePreferenceFixture.Reload();restored=new HomePage();Check(((ToggleButton)restored.FindName("AllTab")).IsChecked==true&&((ToggleButton)restored.FindName("DefaultSort")).IsChecked==true&&((ToggleButton)restored.FindName("PinToggle")).IsChecked==true,"重置筛选后保存默认选择");
-   Check(((FrameworkElement)page.FindName("SortedSection")).Visibility==Visibility.Collapsed&&((ItemsControl)page.FindName("ModelingList")).Items.Count==19,"切回默认恢复分类");
+   int modelingCount=HomeFeatureCatalog.All().Count(feature=>feature.IsReady&&feature.Category==HomeCategories.Modeling);
+   Check(((FrameworkElement)page.FindName("SortedSection")).Visibility==Visibility.Collapsed&&((ItemsControl)page.FindName("ModelingList")).Items.Count==modelingCount,"切回默认恢复分类");
   }
   private static bool homeIconUnchanged(string project)
   {var doc=XDocument.Load(Path.Combine(project,"UI","HomePage.xaml"));return doc.Descendants().Any(e=>e.Name.LocalName=="PathGeometry"&&e.Attributes().Any(a=>a.Name.LocalName=="Key"&&a.Value=="HomeIcon_app")&&e.Attribute("FillRule").Value=="EvenOdd");}

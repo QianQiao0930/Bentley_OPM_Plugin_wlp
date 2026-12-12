@@ -11,4 +11,7 @@
 <Compile Include="../../Data/LocatedElement.cs" Link="LocatedElement.cs"/>
 <Compile Include="../../Services/WriteDuration.cs" Link="WriteDuration.cs"/>
 <Compile Include="../LineCoordinatesCheck/NativeApiFakes.cs" Link="LineCoordinateNativeApiFakes.cs"/>
+<Page Include="../../UI/NozzleTags/NozzleTagPage.xaml" Link="UI/NozzleTags/NozzleTagPage.xaml"/>
+<Compile Include="../../UI/NozzleTags/NozzleTagPage.xaml.cs" Link="NozzleTagPage.xaml.cs"/>
+<Compile Include="../../OpenPlant/NozzleTags/NozzleTagSelection.cs" Link="NozzleTagSelection.cs"/>
 </ItemGroup></Project>

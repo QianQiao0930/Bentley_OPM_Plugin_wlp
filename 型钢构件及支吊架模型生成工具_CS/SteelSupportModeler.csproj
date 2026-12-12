@@ -38,6 +38,7 @@
     <Reference Include="Bentley.General.1.0"><HintPath>$(BentleyRoot)\Assemblies\ECFramework\Bentley.General.1.0.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Bentley.ECObjects3"><HintPath>$(BentleyRoot)\Assemblies\ECFramework\Bentley.ECObjects3.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Bentley.EC.Persistence3"><HintPath>$(BentleyRoot)\Assemblies\ECFramework\Bentley.EC.Persistence3.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Bentley.ECSystem3"><HintPath>$(BentleyRoot)\Assemblies\ECFramework\Bentley.ECSystem3.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Bentley.Platform"><HintPath>$(BentleyRoot)\Assemblies\ECFramework\Bentley.Platform.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Drawing" />

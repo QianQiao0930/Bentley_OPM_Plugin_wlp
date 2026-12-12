@@ -61,6 +61,8 @@
                     "竖直或水平弯头，搭配竖直或水平耳轴。", 30, HomeCategories.Support, "elbow"),
                 new FeatureDescriptor("support-statistics", "支吊架统计",
                     "汇总当前 DGN 支吊架，导出 Excel 或 JSON。", 40, HomeCategories.Stats, "chart"),
+                new FeatureDescriptor("nozzle-tag-refresh", "管嘴位号刷新",
+                    "查看选中设备的管嘴编号，按设备当前位号刷新。", 41, HomeCategories.Stats, "inspect"),
                 new FeatureDescriptor("tank-manhole", "罐壁人孔",
                     "DN450～DN600，吊杆或铰链开盖。", 50, HomeCategories.Modeling, "manhole"),
                 new FeatureDescriptor("solid-nozzle", "实体管口",

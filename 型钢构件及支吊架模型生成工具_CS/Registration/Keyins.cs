@@ -59,5 +59,10 @@ namespace SteelSectionProbe
         {
             EquipmentLevelProbe.Run();
         }
+
+        public static void NozzleRefresh(string args)
+        {
+            NozzleTagRefresh.Run();
+        }
     }
 }

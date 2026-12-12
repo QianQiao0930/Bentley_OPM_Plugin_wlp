@@ -49,6 +49,7 @@ namespace SteelSectionProbe
             RegisterPage(new SupportBindingPage());
             RegisterPage(new ElbowTrunnionPage());
             RegisterPage(new SupportStatisticsPage());
+            RegisterPage(new NozzleTagPage());
             RegisterPage(new TankManholePage());
             RegisterPage(new SquareManholePage());
             RegisterPage(new NozzlePage());
