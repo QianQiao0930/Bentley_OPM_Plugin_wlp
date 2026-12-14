@@ -1019,25 +1019,14 @@ COM 图层集合刷新（2026-11-06）：`ModelReference.Levels` 是宿主装载
 
 用户已确认此前 `EQLEVEL` 基础改层/颜色随层功能在其设备上可用。本次新增 UI、真实文档图层下拉、RGB 色板及进度刷新仍需 OPM 宿主验证；离线替身和布局检查不代替实际模型持久化、保存重开与 Ctrl+Z/Redo 验收。
 
-## 跨等级法兰连接试验版（OPM 2024，生成前选库）
+## 仪表法兰配件选库
 
-使用 bin/Release/JointPrefV6/SteelSectionProbe.dll。退出旧版插件后加载新 DLL，避免重复加载同名程序集。每次加载默认关闭。测试副本可使用 JointTest_261214220633.dgn。
+在首页的建模类打开“仪表法兰配件选库”，或键入 `STEELPROBE JOINTSPEC`。发布 DLL 位于 `bin/Release/JointSpec/SteelSectionProbe.dll`。旧试验命令已移除。
 
-| OPM 键入命令 | 效果 |
-| --- | --- |
-| `STEELPROBE JOINTWATCH` | 只监听持久化事件并回读连接 |
-| `STEELPROBE JOINTTRACE` | 同时跟踪等级查询，保持原始参数 |
-| `STEELPROBE JOINTAUTO A1B` | 跟踪并尝试在新建连接的选型阶段传入 A1B。限 JointTest_ 开头的副本，多个管道等级以空格分隔 |
-| `STEELPROBE JOINTOFF` | 关闭监听，若仍由本插件接管则恢复原查询处理器 |
+1. 页面读取活动工作集 OP_SPEC_DIR 里的 MDB、ACCDB 文件。未定义时从 _USTN_WORKSETSTANDARDS 下的 OpenPlant/Specs 读取。鼠标悬停仪表等级框可看目录。增删库后点“刷新等级库”。
+2. 选择一个仪表等级。初次进入若找到 INSTR，会优先选中，但默认关闭。仪表等级不会同时出现在候选管道列表。
+3. 勾选管道等级，再逐项选择“垫片”和“螺栓”。例如 A1B 同时选两项，A1E 只选垫片，A1E 的螺栓就沿用 OPM 原生规则。未指定的等级保持原生行为。可以按名称搜索或只查看管道等级。
+4. “仅保存”用于停用状态下保存设置。“保存并启用”将规则用于当前模型。已开启时修改勾选后点“保存并应用”，未应用的更改不影响当前运行规则。离开页面或隐藏面板仍继续运行。点击“停用”恢复原生处理器。
+5. 使用 OPM 原生命令新建法兰连接。仅当能确定两侧为所选仪表等级和已指定的管道法兰，才按勾选项调用管道等级库。已有连接件不改，端口不匹配、目标库缺项等情况仍由 OPM 处理。首次使用新项目请核对配件的 Specification、Specification ID、材料编码、尺寸及 ISO 结果。
 
-在测试副本中启用 JOINTAUTO，激活 INSTR，用原生命令新放 GAUGE 对接 A1B 法兰。停顿两秒，查验生成件及日志。再试反向、同等级、非仪表连接和撤销。JOINTOFF 后确认原生行为恢复。不要保存异常结果。
-
-日志位于 `%LOCALAPPDATA%\SteelSectionProbe\logs\JointSpec\yyyyMMdd.log`，包含模型路径及实例 ID。PRESELECT / TRACE 后应出现带 PREFTRACE-v6 的 HOOK。QUERY 中 requested 为原参数，selected 为转发参数，OVERRIDE 表示改过参数。最终检查 post-G Added 及 joint= 的垫片、螺栓等级和料号，单看 OVERRIDE 无法证明成功。两库同料号时用隔离测试库区分材料来源。没有 QUERY 时检查原生流程是否经过该处理器。
-
-仅转发明确的 GASKET、BOLT、STUD_BOLT 新建选型，且须确认 FLANGED 端口、INSTR 与指定管道法兰、当前放置工具的临时对象或两端共同指向刚新增的连接。查询调用栈、OPM 2024 内部端口字段或关联信息缺失时保留原参数。已有实例、混合类型和不带等级参数的重载原样通过。模型切换或撤销被检测到后重新启用。不会在生成后改写模型或更改激活等级。若原生查询未走此接口、使用缓存或信息不足，仍可能生成原等级的配件。尚需宿主实测。
-
-### 生成前偏好填充跟踪（第六版）
-
-按 QUERY → RETURN / RESULT → PREF_BEFORE / PREF_AFTER → pre-G Added → post-G Added → joint= 核对。部分流程可能不经过偏好回调。ref 是本次运行中对象的诊断哈希，不能用作数据库 ID。CINF_F1263AA 的等级库 SYS_ID 对应模型 SPECID，可与实际 MDB 记录交叉核对。空值不证明查到了哪个库。
-
-JOINTTRACE 只记录。JOINTAUTO 仅当 INSTR 查询已转发到允许的管道等级、返回的新对象本身已有目标等级、SPECID 与 CODE 非空且保持一致、同一对象在偏好填充时从目标等级变为 INSTR，才会在写入前尝试保留原等级，并记录 PREF_RESTORE。允许目标库名加 .mdb 和纯数字的查询实例 ID。OPM 可能连续两次填充同一对象，若首次恢复已通过回读校验，第二次进入时已被改回 INSTR 也会重新核对并恢复，日志标记 repeat=True。偏好填充后仅监听本次匹配的临时实例。WATCH_SPEC 表示挂接，SPEC_CHANGED 表示收到变化，LATE_RESTORE 表示复核后在内存中恢复。跟踪最长五秒，写入前事件解除跟踪。若宿主直接覆盖且未通知，仍可能写入 INSTR。查询返回等级为空或已经为 INSTR、实例复制、记录变化、缺少字段时均不改属性。最终以模型实际等级、SPECID 和几何验证为准。
+设置在 `%LOCALAPPDATA%\SteelSectionProbe\JointSpec` 按等级库目录分开保存。切换模型后检查状态并重新启用。插件重载默认关闭，保留已保存的选择。日志在 `%LOCALAPPDATA%\SteelSectionProbe\logs\JointSpec`。

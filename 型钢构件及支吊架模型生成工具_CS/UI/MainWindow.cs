@@ -196,6 +196,8 @@ namespace SteelSectionProbe
             workspace.ShowComponentPropertiesPage();
         }
 
+        internal void ShowJointSpecPage() => workspace.ShowJointSpecPage();
+
         internal void ShowValveActuatorPage()
         {
             workspace.ShowValveActuatorPage();

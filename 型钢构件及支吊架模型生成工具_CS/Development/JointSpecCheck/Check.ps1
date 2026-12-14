@@ -4,21 +4,20 @@ $rule = Get-Content "$root/Domain/JointSpecGuard/JointSpecRule.cs" -Raw
 Add-Type -TypeDefinition ($rule + @"
 namespace SteelSectionProbe {
     public static class JointTests {
-        public static string Parse(string file, string args) => string.Join(",", JointSpecRule.TestSpecs(file, args));
         public static void Run() {
             var items = new[] {"GASKET", "STUD_BOLT"};
             var allow = new[] { "A1B" };
             var flange = "SOCKET_WELDED_FLANGE";
-            if (JointSpecRule.Choose("INSTR", items, allow, "INSTR", "A1B", "GAUGE", flange, true) != "A1B" ||
-                JointSpecRule.Choose("INSTR", new[]{"GASKET"}, allow, "A1B", "INSTR", flange, "GAUGE", true) != "A1B" ||
-                JointSpecRule.Choose("B1B", new[]{"BOLT"}, allow, "INSTR","A1B","GAUGE",flange,true) != "A1B" ||
-                JointSpecRule.Choose("INSTR", items, allow, "A1B","INSTR",flange,"GAUGE",false) != "INSTR" ||
-                JointSpecRule.Choose("INSTR", items, allow, "B1B","INSTR",flange,"GAUGE",true) != "INSTR" ||
-                JointSpecRule.Choose("INSTR", items, allow, "A1B","INSTR","PIPE","GAUGE",true) != "INSTR" ||
-                JointSpecRule.Choose("INSTR", items, new string[0], "A1B","INSTR",flange,"GAUGE",true) != "INSTR" ||
-                JointSpecRule.Choose("INSTR", new[]{"BOLT","PIPE"}, allow, "A1B","INSTR",flange,"GAUGE",true) != "INSTR" ||
-                JointSpecRule.Choose("INSTR", new string[0], allow, "A1B","INSTR",flange,"GAUGE",true) != "INSTR" ||
-                JointSpecRule.Choose("INSTR", items, allow, "A1B","B1B",flange,flange,true) != "INSTR")
+            if (JointSpecRule.Choose("INSTR", items, allow, "INSTR", "A1B", "GAUGE", flange, true,"INSTR") != "A1B" ||
+                JointSpecRule.Choose("INSTR", new[]{"GASKET"}, allow, "A1B", "INSTR", flange, "GAUGE", true,"INSTR") != "A1B" ||
+                JointSpecRule.Choose("B1B", new[]{"BOLT"}, allow, "INSTR","A1B","GAUGE",flange,true,"INSTR") != "A1B" ||
+                JointSpecRule.Choose("INSTR", items, allow, "A1B","INSTR",flange,"GAUGE",false,"INSTR") != "INSTR" ||
+                JointSpecRule.Choose("INSTR", items, allow, "B1B","INSTR",flange,"GAUGE",true,"INSTR") != "INSTR" ||
+                JointSpecRule.Choose("INSTR", items, allow, "A1B","INSTR","PIPE","GAUGE",true,"INSTR") != "INSTR" ||
+                JointSpecRule.Choose("INSTR", items, new string[0], "A1B","INSTR",flange,"GAUGE",true,"INSTR") != "INSTR" ||
+                JointSpecRule.Choose("INSTR", new[]{"BOLT","PIPE"}, allow, "A1B","INSTR",flange,"GAUGE",true,"INSTR") != "INSTR" ||
+                JointSpecRule.Choose("INSTR", new string[0], allow, "A1B","INSTR",flange,"GAUGE",true,"INSTR") != "INSTR" ||
+                JointSpecRule.Choose("INSTR", items, allow, "A1B","B1B",flange,flange,true,"INSTR") != "INSTR")
                 throw new System.Exception("preselection regression");
             var good = new[] {"A1B","a1b "};
             var mixed = new[] {"A1B","INSTR"};
@@ -26,12 +25,12 @@ namespace SteelSectionProbe {
                 !JointSpecRule.IsFlangeJoint("FLANGE_JOINT","") ||
                 JointSpecRule.IsFlangeJoint("JOINT","WELD_JOINT") ||
                 JointSpecRule.IsFlangeJoint("VALVE","FLANGE_JOINT") ||
-                JointSpecRule.Target(" INSTR", "A1B") != "A1B" ||
-                JointSpecRule.Target("B1C", "instr") != "B1C" ||
-                JointSpecRule.Target("INSTR","INSTR") != null ||
-                JointSpecRule.Target("A1B","B1B") != null ||
-                JointSpecRule.Target("INSTR",null) != null ||
-                JointSpecRule.Target(" ","INSTR") != null ||
+                JointSpecRule.Target(" INSTR", "A1B","INSTR") != "A1B" ||
+                JointSpecRule.Target("B1C", "instr","INSTR") != "B1C" ||
+                JointSpecRule.Target("INSTR","INSTR","INSTR") != null ||
+                JointSpecRule.Target("A1B","B1B","INSTR") != null ||
+                JointSpecRule.Target("INSTR",null,"INSTR") != null ||
+                JointSpecRule.Target(" ","INSTR","INSTR") != null ||
                 JointSpecRule.Check("A1B",items,good) != "等级一致" ||
                 JointSpecRule.Check("A1B",items,mixed) != "等级不符" ||
                 JointSpecRule.Check("A1B",new[]{"BOLT","GASKET"},good) != "等级一致" ||
@@ -46,24 +45,11 @@ namespace SteelSectionProbe {
 "@)
 [SteelSectionProbe.JointTests]::Run()
 [xml]$tree = Get-Content "$root/Registration/commands.xml" -Raw
-foreach ($command in 'JOINTTRACE','JOINTWATCH','JOINTAUTO','JOINTOFF','SHOW','PLACE') {
+foreach ($command in 'JOINTSPEC','SHOW','PLACE') {
     if ("STEELPROBE $command" -notin $tree.KeyinTree.KeyinHandlers.KeyinHandler.Keyin) { throw $command }
 }
-'17 audit checks, 10 preselection checks and 6 key-ins passed'
-$cases = @(
-    @('测试文件-261214220633.dgn','A1B','JointTest_'),
-    @('JointTest_AB.dgn','','缺少管道等级'),
-    @('JointTest_AB.dgn','A1B INSTR','仪表等级'),
-    @('测试文件.dgn','','JointTest_.*缺少管道等级')
-)
-foreach ($case in $cases) {
-    $msg = ''
-    try { [SteelSectionProbe.JointTests]::Parse($case[0],$case[1]) }
-    catch { $msg = $_.Exception.Message }
-    if ($msg -notmatch $case[2]) { throw "unexpected validation result $msg" }
-}
-if ([SteelSectionProbe.JointTests]::Parse('E:\test\jointtest_AB.dgn','A1B B1B') -ne 'A1B,B1B') { throw 'valid test' }
-'5 startup checks passed'
+if ($tree.OuterXml -match 'JOINT(WATCH|TRACE|AUTO|OFF)') { throw 'test command exposed' }
+'17 audit checks, 10 preselection checks and public command surface passed'
 # Exercise the production decorator without loading OPM native binaries.
 $processor = Get-Content "$root/OpenPlant/JointSpecGuard/JointSpecProcessor.cs" -Raw
 Add-Type -TypeDefinition ($processor.Replace('JointSpecRule','ProcessorRule') + @'
@@ -114,6 +100,7 @@ namespace SteelSectionProbe {
         public static string Describe(IECInstance x) => Spec(x);
     }
     static class JointSpecGuard {
+        public static string Instrument = "INSTR";
         public static bool CanTrace = true, Auto = true;
         public static bool CanPreserve(string target) => Auto && target == "A1B";
         public static void Log(string line) {}

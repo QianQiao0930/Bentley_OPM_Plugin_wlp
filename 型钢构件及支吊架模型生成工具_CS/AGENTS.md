@@ -1248,11 +1248,8 @@ L1=350～6000，默认1400；原点是下接口标高的筒体轴心，0°接管
 
 11组AST白名单Python参考、67447项真实Calculator/Builder(API记录替身)/预览所有权检查通过，十二页166项布局/DPI/实际页面状态及HomeCheck/模型文字守卫通过。授权/无授权Release零警告零错误，正常/备用DLL同步。API替身与编译不代表OPM原生圆环、颜色、单位、实际交互和Undo实测，宿主需试放。
 
-## 2026-12-14 跨等级法兰试验服务
+## 2026-12-14 仪表法兰配件选库
 
-基线 0e63198。Domain/JointSpecGuard 负责选库和连接件完整性规则，OpenPlant/JointSpecGuard 负责持久化事件、延迟只读回查和试验副本生成前选库。禁用或卸载时恢复本插件接管的 ISpecProcessor，不能调用 PlaceUpdateFasteners 改写已有连接件。命令 JOINTWATCH / JOINTTRACE / JOINTAUTO / JOINTOFF 见 README。后台服务不创建预览、首页卡片或支吊架统计项。禁用与卸载必须释放监听。不要在持久化回调内写模型，不要把更新后的 SPECIFICATION 当作材料与几何正确的证明。用 pwsh -File Development/JointSpecCheck/Check.ps1 检查规则与命令，用 Development/DockingCheck 检查卸载。宿主验证前保留测试副本和管道等级限制。
-JOINTAUTO 启动校验在 JointSpecRule.TestSpecs，先校验再停止旧监听。JointSpecCheck 包含测试文件名与等级参数组合。
-第三版 JointPrefTrace 记录 RESULT、PREF_BEFORE/AFTER 和 SPECID。只允许在偏好回调内对同一临时实例恢复经核对的原始目标等级，不在持久化事件内写入。模拟测试覆盖十二种偏好场景，仍需 OPM 宿主实测。
-第四版 JointPrefV4 只接受目标库名.mdb加数字的查询行或原有临时标识。23:14 实测同对象有两次 template 填充，第一次恢复后继续跟踪，pre-G 写入前解除。Check.ps1 含双次覆盖回归。
-第五版 JointPrefV5 覆盖 23:21 实测时序。首次恢复回读成功后，同一查询对象在第二次偏好填充前被 OPM 改回 INSTR 时继续核对 SPECID、CODE 和临时 ID。不能放宽首次查询等级检查。
-第六版 JointPrefV6 针对 23:26 实测两次恢复后仍被覆盖的情况。偏好填充后可在原查询临时实例的 ECPropertyValueChanged 内保护 SPECIFICATION，禁止写入持久化对象。pre-G 解绑，超时、禁用、卸载清理。
+V6 基线 f93b57e。正式入口 joint-spec / STEELPROBE JOINTSPEC，移除四个试验命令和测试文件名前缀。首页现有 43 个可用功能，建模 22 项。Domain/JointSpecGuard 负责匹配规则与配置验证，Infrastructure/JointSpec 读取当前工作集等级库清单并按目录保存，UI/JointSpec 使用 PrototypeTheme。服务按活动模型显式启用，页面退出只停状态定时器，禁用及插件卸载恢复查询服务。无预览写入、无支吊架统计。
+
+保留 V6 的新建连接判断、SPECID + CODE + 同对象验证、偏好填充和迟到覆盖保护。只在临时查询对象上恢复等级，pre-G 解除监听，不在持久化事件内改写。使用 Development/JointSpecCheck/Check.ps1、dotnet run --project Development/JointSpecCheck 及 HomeCheck、HomeUiCheck、DockingCheck 回归。真实 OPM 项目必须另验工作集发现、分别勾选、重载、撤销、参考文件与 ISO。

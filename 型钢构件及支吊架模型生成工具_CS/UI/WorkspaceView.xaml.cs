@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -42,6 +42,7 @@ namespace SteelSectionProbe
             RegisterPage(new CelLibraryPage());
             RegisterPage(new ValveActuatorPage());
             RegisterPage(new ValveReplacementPage());
+            RegisterPage(new JointSpecPage());
             RegisterPage(new SurfaceInstrumentPage());
             RegisterPage(new PipeAlignmentPage());
             RegisterPage(new ComponentPropertiesPage());
@@ -170,6 +171,8 @@ namespace SteelSectionProbe
         {
             OpenPage("component-properties");
         }
+
+        internal void ShowJointSpecPage() => OpenPage("joint-spec");
 
         internal void ShowValveActuatorPage()
         {

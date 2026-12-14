@@ -1,4 +1,4 @@
-﻿namespace SteelSectionProbe
+namespace SteelSectionProbe
 {
     /// <summary>
     /// 首页功能清单（唯一来源）。改造前这些卡片是手写在 <c>UI/HomePage.xaml</c> 里的，
@@ -39,6 +39,8 @@
                     "单元库预览选型、绕Z定向放置及构件数量统计。", 23, HomeCategories.Modeling, "puzzle"),
                 new FeatureDescriptor("valve-actuator", "阀门执行机构",
                     "选择 CEL 单元，使用官方执行机构工具安装到阀门。", 24, HomeCategories.Modeling, "puzzle"),
+                new FeatureDescriptor("joint-spec", "仪表法兰配件选库",
+                    "指定仪表与管道等级，自动按管道侧选取垫片和螺栓。", 33, HomeCategories.Modeling, "puzzle"),
                 new FeatureDescriptor("valve-replacement", "阀门替换",
                     "查看原生阀门的 CEL 替换范围、配置步骤和当前插件版本。", 32, HomeCategories.Modeling, "puzzle"),
                 new FeatureDescriptor("component-properties", "构件特性查询",

@@ -2,17 +2,10 @@ namespace SteelSectionProbe
 {
     public static class Keyins
     {
-        public static void JointWatch(string args) => JointSpecGuard.Start(null, false);
-        public static void JointTrace(string args) => JointSpecGuard.Start(null, false, true);
-        public static void JointAuto(string args) => JointSpecGuard.Start(args, true);
-        public static void JointOff(string args)
+        public static void JointSpec(string args)
         {
-            try
-            {
-                JointSpecGuard.Stop();
-                Bentley.DgnPlatformNET.NotificationManager.OutputPrompt("法兰监听已停止");
-            }
-            catch (System.Exception error) { Bentley.DgnPlatformNET.NotificationManager.OutputPrompt(error.Message); }
+            MainWindow.ShowWindow();
+            MainWindow.Current?.ShowJointSpecPage();
         }
 
         public static void Show(string args)

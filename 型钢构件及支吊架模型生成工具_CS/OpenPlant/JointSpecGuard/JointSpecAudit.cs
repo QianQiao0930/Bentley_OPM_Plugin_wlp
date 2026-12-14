@@ -30,7 +30,8 @@ namespace SteelSectionProbe
         private static bool CheckItems(IECInstance joint, string target)
         {
             var items = BMECApi.Instance.GetSealAndFastenersForJoint(joint).Cast<IECInstance>().ToArray();
-            var result = JointSpecRule.Check(target, items.Select(Name).ToArray(), items.Select(Spec).ToArray());
+            var selected = items.Where(x => JointSpecGuard.Covers(Name(x), target)).ToArray();
+            var result = JointSpecGuard.CheckSelected(target, selected.Select(Name).ToArray(), selected.Select(Spec).ToArray());
             JointSpecGuard.Log("joint=" + joint.InstanceId + " target=" + target + " " + result + " " +
                 string.Join(" ", items.Select(Describe)));
             return result == "等级一致" || result == "等级不符";
@@ -44,7 +45,7 @@ namespace SteelSectionProbe
             if (ports.Length != 2) throw new InvalidOperationException("连接端口数 " + ports.Length);
             var owners = ports.Select(p => api.GetPortOwnerComponent(p)).ToArray();
             JointSpecGuard.Log("ends=" + string.Join(" ", owners.Select(Describe)));
-            var target = JointSpecRule.Target(Spec(owners[0]), Spec(owners[1]));
+            var target = JointSpecRule.Target(Spec(owners[0]), Spec(owners[1]), JointSpecGuard.Instrument);
             if (target == null) return true;
             return CheckItems(joint, target);
         }

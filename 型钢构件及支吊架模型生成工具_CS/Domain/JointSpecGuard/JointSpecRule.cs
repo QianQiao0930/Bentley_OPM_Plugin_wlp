@@ -10,36 +10,21 @@ namespace SteelSectionProbe
         }
 
         // Unknown project specs are candidates for the audit only. Selection overrides require explicit inclusion.
-        internal static string Target(string left, string right)
+        internal static string Target(string left, string right, string instrument)
         {
-            if (Same(left, "INSTR") == Same(right, "INSTR")) return null;
-            var pipe = Same(left, "INSTR") ? right : left;
+            if (Same(left, instrument) == Same(right, instrument)) return null;
+            var pipe = Same(left, instrument) ? right : left;
             return string.IsNullOrWhiteSpace(pipe) ? null : pipe.Trim();
-        }
-
-        internal static string[] TestSpecs(string file, string args)
-        {
-            var name = System.IO.Path.GetFileName(file) ?? "";
-            var specs = (args ?? "").Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-            var errors = new System.Collections.Generic.List<string>();
-            if (!name.StartsWith("JointTest_", StringComparison.OrdinalIgnoreCase))
-                errors.Add("当前文件 " + name + "，请打开 JointTest_ 开头的测试副本");
-            if (specs.Length == 0)
-                errors.Add("缺少管道等级，请键入 STEELPROBE JOINTAUTO A1B");
-            else if (Array.Exists(specs, s => Same(s, "INSTR")))
-                errors.Add("INSTR 是仪表等级，请填写管道等级，例如 A1B");
-            if (errors.Count > 0) throw new InvalidOperationException(string.Join("。", errors));
-            return specs;
         }
 
         internal static bool IsFlangeJoint(string name, string type) =>
             name == "FLANGE_JOINT" || (name == "JOINT" && Same(type, "FLANGE_JOINT"));
 
         internal static string Choose(string original, string[] classes, string[] allowed,
-            string left, string right, string leftClass, string rightClass, bool newPlacement)
+            string left, string right, string leftClass, string rightClass, bool newPlacement, string instrument)
         {
             if (!newPlacement || classes.Length == 0 || !Array.TrueForAll(classes, IsItem)) return original;
-            var target = Target(left, right);
+            var target = Target(left, right, instrument);
             if (target == null || !Array.Exists(allowed, s => Same(s, target))) return original;
             var pipe = Same(left, target) ? leftClass : rightClass;
             if (pipe != "FLANGE" && !(pipe ?? "").EndsWith("_FLANGE", StringComparison.Ordinal)) return original;

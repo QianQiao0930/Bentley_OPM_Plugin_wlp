@@ -43,7 +43,7 @@ namespace SteelSectionProbe
                     {
                         var rows = (object)result as ECInstanceList;
                         var changed = explicitSpec && !JointSpecRule.Same(spec, actual)
-                            && JointSpecRule.Same(spec, "INSTR") && JointSpecGuard.CanPreserve(actual);
+                            && JointSpecRule.Same(spec, JointSpecGuard.Instrument) && JointSpecGuard.CanPreserve(actual);
                         JointSpecGuard.Log("RETURN " + kind + " selected=" + actual +
                             " rows=" + (rows == null ? "none/count" : rows.Count.ToString()));
                         if (rows != null)
@@ -180,7 +180,7 @@ namespace SteelSectionProbe
                     JointSpecRule.IsItem(Class) && Class == x.ClassDefinition.Name &&
                     id.Length > 0 && id == JointSpecAudit.Read(x, "SPECID") &&
                     code.Length > 0 && code == JointSpecAudit.Read(x, "CODE") &&
-                    JointSpecRule.Same(JointSpecAudit.Spec(x), after ? "INSTR" : Target);
+                    JointSpecRule.Same(JointSpecAudit.Spec(x), after ? JointSpecGuard.Instrument : Target);
             }
         }
 
@@ -196,7 +196,7 @@ namespace SteelSectionProbe
                 {
                     JointSpecGuard.Log("PREF_BEFORE " + kind + " " + JointSpecAudit.Describe(x));
                     // JointConnection writes the requested spec between two template calls.
-                    // Only accept an INSTR entry after a verified restore on this exact row.
+                    // Only accept an instrument grade after a verified restore on this exact row.
                     preserve = selections.TryGetValue(x, out candidate)
                         && (candidate.Matches(x) || (candidate.Restored && candidate.Matches(x, true)))
                         && JointSpecGuard.CanPreserve(candidate.Target);

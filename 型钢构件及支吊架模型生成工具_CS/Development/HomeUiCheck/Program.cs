@@ -27,7 +27,7 @@ namespace SteelSectionProbe
     page.SelectionChanged+=selected=>((Button)root.FindName("HomeEnterButton")).IsEnabled=selected;
     page.StatusRequested+=(text,error)=>((TextBlock)root.FindName("StatusText")).Text=text;
     Arrange(root,400,880);
-    Check(((TextBlock)page.FindName("TotalText")).Text=="40","真实模块数量");
+    Check(((TextBlock)page.FindName("TotalText")).Text=="43","真实模块数量");
     Check(((FrameworkElement)page.FindName("HeaderBand")).ActualHeight==159,"原型头部159");
     Check(((FrameworkElement)page.FindName("ToolbarBand")).ActualHeight==131,"原型工具栏131");
     Check(((FrameworkElement)page.FindName("HomeStatsBand")).ActualHeight==47,"原型统计带47");
@@ -48,7 +48,7 @@ namespace SteelSectionProbe
     five.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));stars.ContextMenu.IsOpen=false;Arrange(root,400,880);
     Check(HomePreferences.RecordFor("steel-sections").Stars==5,"原五级评分仍可写入");
     HomePreferences.SetStars("steel-sections",0);page.Refresh();Arrange(root,400,880);
-    var search=(TextBox)page.FindName("SearchBox");search.Text="Q2";Arrange(root,400,880);
+    var search=(TextBox)page.FindName("SearchBox");search.Text="仪表法兰配件选库";Arrange(root,400,880);Check(model.Items.Count==1,"仪表法兰配件选库入口");search.Text="Q2";Arrange(root,400,880);
     Check(((ItemsControl)page.FindName("SupportList")).Items.Count==1,"按编号搜索");Save(root,Path.Combine(output,"home-search-400-880.png"),400,880);search.Clear();
     Click(page,"CompactToggle");Arrange(root,400,880);Save(root,Path.Combine(output,"home-compact-400-880.png"),400,880);
     Check(((ToggleButton)page.FindName("CompactToggle")).IsChecked==true,"简约模式状态");
@@ -103,8 +103,8 @@ namespace SteelSectionProbe
   {
    Click(page,"RecentSort");Arrange(root,400,880);
    var list=(ItemsControl)page.FindName("SortedList");
-    Check(list.Items.Count==40,"最近列表包含全部可用模块");
-    Check(list.Items.Cast<HomeCardItem>().Select(item=>item.PageId).Distinct().Count()==40,"最近列表每模块仅出现一次");
+    Check(list.Items.Count==43,"最近列表包含全部可用模块");
+    Check(list.Items.Cast<HomeCardItem>().Select(item=>item.PageId).Distinct().Count()==43,"最近列表每模块仅出现一次");
    foreach(string name in new[]{"RecentSection","ModelingSection","SupportSection","StatsSection","PlannedSection"})
     Check(((FrameworkElement)page.FindName(name)).Visibility==Visibility.Collapsed,"最近模式隐藏旧分区 "+name);
    var ids=list.Items.Cast<HomeCardItem>().Select(item=>item.PageId).ToArray();
@@ -125,7 +125,7 @@ namespace SteelSectionProbe
    string requested=null;page.FeatureRequested+=id=>requested=id;page.EnterSelected();Check(requested==((HomeCardItem)list.Items[0]).PageId,"全局列表仍可选择进入");
    var reset=Descendants<Button>(page).First(button=>button.ToolTip!=null&&button.ToolTip.ToString().StartsWith("重置筛选与排序"));reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Arrange(root,400,880);
    HomePreferenceFixture.Reload();restored=new HomePage();Check(((ToggleButton)restored.FindName("AllTab")).IsChecked==true&&((ToggleButton)restored.FindName("DefaultSort")).IsChecked==true&&((ToggleButton)restored.FindName("PinToggle")).IsChecked==true,"重置筛选后保存默认选择");
-   Check(((FrameworkElement)page.FindName("SortedSection")).Visibility==Visibility.Collapsed&&((ItemsControl)page.FindName("ModelingList")).Items.Count==19,"切回默认恢复分类");
+   Check(((FrameworkElement)page.FindName("SortedSection")).Visibility==Visibility.Collapsed&&((ItemsControl)page.FindName("ModelingList")).Items.Count==22,"切回默认恢复分类");
   }
   private static bool homeIconUnchanged(string project)
   {var doc=XDocument.Load(Path.Combine(project,"UI","HomePage.xaml"));return doc.Descendants().Any(e=>e.Name.LocalName=="PathGeometry"&&e.Attributes().Any(a=>a.Name.LocalName=="Key"&&a.Value=="HomeIcon_app")&&e.Attribute("FillRule").Value=="EvenOdd");}

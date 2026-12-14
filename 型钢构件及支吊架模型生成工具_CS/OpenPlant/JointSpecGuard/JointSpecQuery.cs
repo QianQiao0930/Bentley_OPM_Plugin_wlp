@@ -66,19 +66,15 @@ namespace SteelSectionProbe
 
         internal static string BeforeQuery(string kind, string[] classes, string spec, bool explicitSpec)
         {
-            if (busy || timer == null || !timer.Dispatcher.CheckAccess()) return spec;
+            if (!CanTrace || allowed.Length == 0 || !classes.Any(JointSpecRule.IsItem)) return spec;
+            if (TransactionManager.IsUndoInProgress) { ResetPending(); return spec; }
             timer.Start();
             var label = "QUERY " + kind + " classes=" + string.Join(",", classes) + " requested=" + (spec ?? "<none>");
-            if (Context() != model || TransactionManager.IsUndoInProgress || !LicenseService.IsActivated)
+            if (Context() != model || !LicenseService.IsActivated)
             {
                 allowed = Array.Empty<string>();
                 pending.Clear();
                 Log(label + " BYPASS context");
-                return spec;
-            }
-            if (!classes.Any(JointSpecRule.IsItem))
-            {
-                Log(label + " PASS");
                 return spec;
             }
             var calls = new StackTrace(false).GetFrames()?.Select(f => f.GetMethod())
@@ -99,7 +95,8 @@ namespace SteelSectionProbe
             var pair = NewPair(a, b, pa, pb);
             var eligible = explicitSpec && pair && calls.Length > 0 &&
                 JointSpecRule.Same(endA, "FLANGED") && JointSpecRule.Same(endB, "FLANGED");
-            var selected = JointSpecRule.Choose(spec, classes, allowed, left, right, leftClass, rightClass, eligible);
+            var selected = JointSpecRule.Choose(spec, classes, settings.For(classes), left, right, leftClass, rightClass, eligible && allowed.Length > 0, Instrument);
+            if (selected != spec) LastQuery = string.Join(" / ", classes) + " → " + selected;
             Log(label + " active=" + api.CurrentSpecName + " via=" + string.Join("/", calls) +
                 " ends=" + leftClass + "/" + left + "/" + endA + "," + rightClass + "/" + right + "/" + endB +
                 " ids=" + a?.InstanceId + "," + b?.InstanceId + " newPair=" + pair + " eligible=" + eligible + " selected=" + selected +

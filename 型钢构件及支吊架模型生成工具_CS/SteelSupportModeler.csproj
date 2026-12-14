@@ -63,6 +63,7 @@
     <Compile Remove="迁移备份\**\*.cs" />
     <Compile Remove="Development\ValveActuatorCelValidation\**\*.cs" />
     <Compile Remove="Development\ValveActuatorUiCheck\**\*.cs" />
+    <Compile Remove="Development\JointSpecCheck\**\*.cs" />
     <Compile Remove="Development\ComponentPropertiesCheck\**\*.cs" />
     <Compile Remove="Development\EquipmentLevelCheck\**\*.cs" />
     <Compile Remove="Development\EquipmentLevelUiCheck\**\*.cs" />
