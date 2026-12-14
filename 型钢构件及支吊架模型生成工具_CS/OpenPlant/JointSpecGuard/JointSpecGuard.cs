@@ -7,15 +7,16 @@ using Bentley.DgnPlatformNET;
 using Bentley.ECObjects.Instance;
 using Bentley.MstnPlatformNET;
 using Bentley.OpenPlant.Modeler.Api;
-using static SteelSectionProbe.JointSpecUpdate;
+using static SteelSectionProbe.JointSpecAudit;
 
 namespace SteelSectionProbe
 {
-    internal static class JointSpecGuard
+    internal static partial class JointSpecGuard
     {
         private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "SteelSectionProbe", "logs", "JointSpec");
         private static readonly Dictionary<string,string> pending = new Dictionary<string,string>();
+        private static readonly Dictionary<string, long> newJoints = new Dictionary<string, long>();
         private static readonly List<string> lines = new List<string>();
         private static DispatcherTimer timer;
         private static BMECApi api;
@@ -37,20 +38,21 @@ namespace SteelSectionProbe
             lines.Clear();
         }
 
-        internal static void Start(string specs, bool test)
+        internal static void Start(string specs, bool test, bool trace = false)
         {
+            bool starting = false;
             try
             {
                 if (busy) throw new InvalidOperationException("正在处理连接");
                 if (!LicenseService.IsActivated) throw new InvalidOperationException("请先激活软件");
-                var names = (specs ?? "").Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-                if (test && (names.Length == 0 || names.Any(s => JointSpecRule.Same(s, "INSTR")) ||
-                    !Path.GetFileName(Session.Instance.GetActiveDgnFile().GetFileName()).StartsWith("JointTest_", StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("仅限 JointTest_ 开头的测试副本，需指定管道等级，如 JOINTAUTO A1B");
+                var names = test ? JointSpecRule.TestSpecs(Session.Instance.GetActiveDgnFile().GetFileName(), specs)
+                                 : Array.Empty<string>();
+                var context = Context();
                 Stop();
-                model = Context();
-                allowed = test ? names : Array.Empty<string>();
-                Log("START " + model + (test ? " TEST " + string.Join(",", allowed) : " AUDIT"));
+                starting = true;
+                model = context;
+                allowed = names;
+                Log("START " + model + (test ? " PRESELECT " + string.Join(",", allowed) : trace ? " TRACE" : " AUDIT"));
                 Flush();
                 timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(650) };
                 timer.Tick += Drain;
@@ -59,22 +61,41 @@ namespace SteelSectionProbe
                 api.PreNonGraphicsInstancePersistedEvent += PreOther;
                 api.PostGraphicsInstancePersistedEvent += PostGraphic;
                 api.PostNonGraphicsInstancePersistedEvent += PostOther;
-                NotificationManager.OutputPrompt(test ? "已启用测试副本自动更新 " + string.Join(",", allowed) : "法兰只读监听已启用 " + Folder);
+                if (test || trace)
+                {
+                    processor = new JointSpecProcessor(api.SpecProcessor);
+                    api.SpecProcessor = processor;
+                    if (!ReferenceEquals(api.SpecProcessor, processor)) throw new InvalidOperationException("查询服务注册未生效");
+                    processor.Enabled = true;
+                    Log("HOOK " + processor.Original.GetType().FullName);
+                    Flush();
+                }
+                NotificationManager.OutputPrompt(test ? "已启用生成前选库试验 " + string.Join(",", allowed) :
+                    trace ? "已启用等级查询跟踪，不改选库" : "法兰只读监听已启用 " + Folder);
             }
             catch (Exception e)
             {
-                if (!busy) Stop();
+                if (starting) Stop();
+                Log("START_FAILED " + e.Message);
+                try { Flush(); } catch (Exception error) { System.Diagnostics.Trace.WriteLine(error); }
                 NotificationManager.OutputPrompt("启用失败 " + e.Message);
             }
         }
 
         internal static void Stop()
         {
-            if (busy) throw new InvalidOperationException("正在更新法兰连接，请稍后再停用");
+            if (busy) throw new InvalidOperationException("正在核对法兰连接，请稍后再停用");
             allowed = Array.Empty<string>();
             if (timer != null) { timer.Stop(); timer.Tick -= Drain; timer = null; }
             pending.Clear();
+            newJoints.Clear();
             if (api == null) return;
+            if (processor != null)
+            {
+                processor.Enabled = false;
+                if (ReferenceEquals(api.SpecProcessor, processor)) api.SpecProcessor = processor.Original;
+                processor = null;
+            }
             api.PreGraphicsInstancePersistedEvent -= PreGraphic;
             api.PreNonGraphicsInstancePersistedEvent -= PreOther;
             api.PostGraphicsInstancePersistedEvent -= PostGraphic;
@@ -99,7 +120,7 @@ namespace SteelSectionProbe
                 {
                     pending.Clear();
                     allowed = Array.Empty<string>();
-                    Log("撤销或模型切换，已关闭自动更新");
+                    Log("撤销或模型切换，已关闭生成前选库");
                     timer.Start();
                     return;
                 }
@@ -109,7 +130,16 @@ namespace SteelSectionProbe
                 Log(phase + " " + reason + " " + Describe(x));
                 if (post && relevant && !string.IsNullOrEmpty(x.InstanceId))
                 {
-                    if (reason == InstancePersistedReason.Deleted) pending.Remove(x.InstanceId);
+                    if (reason == InstancePersistedReason.Added && Flange(x))
+                    {
+                        if (newJoints.Count >= 128) newJoints.Clear();
+                        newJoints[x.InstanceId] = System.Diagnostics.Stopwatch.GetTimestamp();
+                    }
+                    if (reason == InstancePersistedReason.Deleted)
+                    {
+                        pending.Remove(x.InstanceId);
+                        newJoints.Remove(x.InstanceId);
+                    }
                     else if (reason == InstancePersistedReason.Added || allowed.Length == 0)
                     {
                         if (pending.Count >= 256) throw new InvalidOperationException("事件过多");
@@ -123,7 +153,7 @@ namespace SteelSectionProbe
             {
                 allowed = Array.Empty<string>();
                 pending.Clear();
-                Log("事件读取失败，已关闭自动更新 " + e.Message);
+                Log("事件读取失败，已关闭生成前选库 " + e.Message);
                 timer.Start();
             }
         }
@@ -147,12 +177,12 @@ namespace SteelSectionProbe
                         if (Name(item) != entry.Value) throw new InvalidOperationException("实例类型发生变化");
                         var joint = Flange(item) ? item : api.GetJointForSealOrFastener(item);
                         if (joint == null || string.IsNullOrEmpty(joint.InstanceId)) throw new InvalidOperationException("未读取到连接");
-                        if (seen.Add(joint.InstanceId)) Inspect(joint, allowed);
+                        if (seen.Add(joint.InstanceId) && Inspect(joint)) newJoints.Remove(joint.InstanceId);
                     }
                     catch (Exception ex)
                     {
                         Log(entry.Key + " " + ex);
-                        if (allowed.Length > 0) throw;
+                        // Inspection is read-only. A later item event may complete this joint.
                     }
                 }
                 Flush();
@@ -160,9 +190,9 @@ namespace SteelSectionProbe
             catch (Exception ex)
             {
                 allowed = Array.Empty<string>();
-                Log("停止自动更新 " + ex.Message);
+                Log("停止生成前选库 " + ex.Message);
                 try { Flush(); } catch (Exception error) { System.Diagnostics.Trace.WriteLine(error); }
-                NotificationManager.OutputPrompt("法兰自动更新已停用 " + ex.Message);
+                NotificationManager.OutputPrompt("法兰生成前选库已停用 " + ex.Message);
             }
             finally { pending.Clear(); busy = false; }
         }

@@ -1250,4 +1250,5 @@ L1=350～6000，默认1400；原点是下接口标高的筒体轴心，0°接管
 
 ## 2026-12-14 跨等级法兰试验服务
 
-基线 0e63198。Domain/JointSpecGuard 负责选库和连接件完整性规则，OpenPlant/JointSpecGuard 负责持久化事件、延迟回读和试验副本更新。命令 JOINTWATCH / JOINTAUTO / JOINTOFF 见 README。后台服务不创建预览、首页卡片或支吊架统计项。禁用与卸载必须释放监听。不要在持久化回调内写模型，不要把更新后的 SPECIFICATION 当作材料与几何正确的证明。用 pwsh -File Development/JointSpecCheck/Check.ps1 检查规则与命令，用 Development/DockingCheck 检查卸载。宿主验证前保留测试副本和管道等级限制。
+基线 0e63198。Domain/JointSpecGuard 负责选库和连接件完整性规则，OpenPlant/JointSpecGuard 负责持久化事件、延迟只读回查和试验副本生成前选库。禁用或卸载时恢复本插件接管的 ISpecProcessor，不能调用 PlaceUpdateFasteners 改写已有连接件。命令 JOINTWATCH / JOINTTRACE / JOINTAUTO / JOINTOFF 见 README。后台服务不创建预览、首页卡片或支吊架统计项。禁用与卸载必须释放监听。不要在持久化回调内写模型，不要把更新后的 SPECIFICATION 当作材料与几何正确的证明。用 pwsh -File Development/JointSpecCheck/Check.ps1 检查规则与命令，用 Development/DockingCheck 检查卸载。宿主验证前保留测试副本和管道等级限制。
+JOINTAUTO 启动校验在 JointSpecRule.TestSpecs，先校验再停止旧监听。JointSpecCheck 包含测试文件名与等级参数组合。

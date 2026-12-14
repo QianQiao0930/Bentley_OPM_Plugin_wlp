@@ -1019,23 +1019,19 @@ COM 图层集合刷新（2026-11-06）：`ModelReference.Levels` 是宿主装载
 
 用户已确认此前 `EQLEVEL` 基础改层/颜色随层功能在其设备上可用。本次新增 UI、真实文档图层下拉、RGB 色板及进度刷新仍需 OPM 宿主验证；离线替身和布局检查不代替实际模型持久化、保存重开与 Ctrl+Z/Redo 验收。
 
-## 跨等级法兰连接试验版（OPM 2024）
+## 跨等级法兰连接试验版（OPM 2024，生成前选库）
 
-基线为 `0e63198`。重新加载本次编译的 SteelSectionProbe.dll，激活软件后在 OPM 键入窗口操作。每次加载默认关闭，不修改工作集、Schema、等级库或当前激活等级。该服务随插件运行，关闭面板不会停止服务。
+使用 bin/Release/JointPreselect/SteelSectionProbe.dll。退出旧版插件后加载新 DLL，避免重复加载同名程序集。每次加载默认关闭。测试副本可使用 JointTest_261214220633.dgn。
 
-| 键入命令 | 效果 |
+| OPM 键入命令 | 效果 |
 | --- | --- |
-| `STEELPROBE JOINTWATCH` | 只读记录法兰、连接、螺栓和垫片的持久化事件，按连接回读双方及材料信息 |
-| `STEELPROBE JOINTAUTO A1B` | 仅在文件名以 JointTest_ 开头的测试副本中，允许对新建连接件试用 A1B 自动更新。多个管道等级用空格分隔 |
-| `STEELPROBE JOINTOFF` | 清空待处理队列，注销事件。已写入的更改不会自动撤销 |
+| `STEELPROBE JOINTWATCH` | 只监听持久化事件并回读连接 |
+| `STEELPROBE JOINTTRACE` | 同时跟踪等级查询，保持原始参数 |
+| `STEELPROBE JOINTAUTO A1B` | 跟踪并尝试在新建连接的选型阶段传入 A1B。限 JointTest_ 开头的副本，多个管道等级以空格分隔 |
+| `STEELPROBE JOINTOFF` | 关闭监听，若仍由本插件接管则恢复原查询处理器 |
 
-日志在 `%LOCALAPPDATA%\SteelSectionProbe\logs\JointSpec\yyyyMMdd.log`。每个实例依次记录类、TYPE、实例 ID、等级、CODE、SYS_ID，空值表示未取得。日志写入本机，包含项目文件路径。
+在测试副本中启用 JOINTAUTO，激活 INSTR，用原生命令新放 GAUGE 对接 A1B 法兰。停顿两秒，查验生成件及日志。再试反向、同等级、非仪表连接和撤销。JOINTOFF 后确认原生行为恢复。不要保存异常结果。
 
-### 试验步骤
+日志位于 `%LOCALAPPDATA%\SteelSectionProbe\logs\JointSpec\yyyyMMdd.log`，包含模型路径及实例 ID。PRESELECT / TRACE 后应出现 HOOK。QUERY 中 requested 为原参数，selected 为转发参数，OVERRIDE 表示改过参数。最终检查 post-G Added 及 joint= 的垫片、螺栓等级和料号，单看 OVERRIDE 无法证明成功。两库同料号时用隔离测试库区分材料来源。没有 QUERY 时检查原生流程是否经过该处理器。
 
-1. 使用独立、可丢弃的测试 DGN 副本，例如 JointTest_AB.dgn。先启动 JOINTWATCH。分别以 INSTR、A1B、第三等级为激活等级做正反向对接，每次停顿约一秒。记录当时的激活等级。检查日志中的 post、ends、target 和每个连接件等级，确认没有漏报。
-2. 重新创建测试连接前启动 JOINTAUTO A1B。保持 INSTR 激活，正常使用原生放置命令。已有连接不会批量重写。监听在最后一次相关事件后约 650 毫秒处理，时间间隔不保证宿主命令已经结束。更新期间请勿连续操作。
-3. 验证两侧法兰等级、端口、管线归属、材料来源、螺栓数量及长度、垫片厚度、间距与重复件。两库同料号时需在隔离测试库使用可辨别的材料，不能只看等级字段。对比同等级、非 INSTR 与只读参考连接，验证撤销、重做及重新打开模型。自动更新是单独的撤销组，可能需要两次撤销。
-4. 出现回读失败、事务异常或缺件时检查日志并停止试验，不保存测试模型。切换模型或撤销时如监听捕获到事件，自动写入会降为只读，需重新启用。正式文件不开放自动写入。
-
-当前仅验证编译和离线规则。使用 JOINT.TYPE=FLANGE_JOINT 或 FLANGE_JOINT 类，恰好一侧为 INSTR，另一侧为列入命令的管道法兰，且能识别单个 GASKET 和一个 BOLT 或 STUD_BOLT 实例才尝试更新。更新后核对端口 ID、两侧等级及连接件等级，校验失败尝试回退。OPM 事件覆盖、更新行为、材料来源、几何和事务效果仍需实机验证。
+仅转发明确的 GASKET、BOLT、STUD_BOLT 新建选型，且须确认 FLANGED 端口、INSTR 与指定管道法兰、当前放置工具的临时对象或两端共同指向刚新增的连接。查询调用栈、OPM 2024 内部端口字段或关联信息缺失时保留原参数。已有实例、混合类型和不带等级参数的重载原样通过。模型切换或撤销被检测到后重新启用。不会在生成后改写模型或更改激活等级。若原生查询未走此接口、使用缓存或信息不足，仍可能生成原等级的配件。尚需宿主实测。

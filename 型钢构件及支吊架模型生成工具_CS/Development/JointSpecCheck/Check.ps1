@@ -4,8 +4,22 @@ $rule = Get-Content "$root/Domain/JointSpecGuard/JointSpecRule.cs" -Raw
 Add-Type -TypeDefinition ($rule + @"
 namespace SteelSectionProbe {
     public static class JointTests {
+        public static string Parse(string file, string args) => string.Join(",", JointSpecRule.TestSpecs(file, args));
         public static void Run() {
             var items = new[] {"GASKET", "STUD_BOLT"};
+            var allow = new[] { "A1B" };
+            var flange = "SOCKET_WELDED_FLANGE";
+            if (JointSpecRule.Choose("INSTR", items, allow, "INSTR", "A1B", "GAUGE", flange, true) != "A1B" ||
+                JointSpecRule.Choose("INSTR", new[]{"GASKET"}, allow, "A1B", "INSTR", flange, "GAUGE", true) != "A1B" ||
+                JointSpecRule.Choose("B1B", new[]{"BOLT"}, allow, "INSTR","A1B","GAUGE",flange,true) != "A1B" ||
+                JointSpecRule.Choose("INSTR", items, allow, "A1B","INSTR",flange,"GAUGE",false) != "INSTR" ||
+                JointSpecRule.Choose("INSTR", items, allow, "B1B","INSTR",flange,"GAUGE",true) != "INSTR" ||
+                JointSpecRule.Choose("INSTR", items, allow, "A1B","INSTR","PIPE","GAUGE",true) != "INSTR" ||
+                JointSpecRule.Choose("INSTR", items, new string[0], "A1B","INSTR",flange,"GAUGE",true) != "INSTR" ||
+                JointSpecRule.Choose("INSTR", new[]{"BOLT","PIPE"}, allow, "A1B","INSTR",flange,"GAUGE",true) != "INSTR" ||
+                JointSpecRule.Choose("INSTR", new string[0], allow, "A1B","INSTR",flange,"GAUGE",true) != "INSTR" ||
+                JointSpecRule.Choose("INSTR", items, allow, "A1B","B1B",flange,flange,true) != "INSTR")
+                throw new System.Exception("preselection regression");
             var good = new[] {"A1B","a1b "};
             var mixed = new[] {"A1B","INSTR"};
             if (!JointSpecRule.IsFlangeJoint("JOINT","FLANGE_JOINT") ||
@@ -32,7 +46,95 @@ namespace SteelSectionProbe {
 "@)
 [SteelSectionProbe.JointTests]::Run()
 [xml]$tree = Get-Content "$root/Registration/commands.xml" -Raw
-foreach ($command in 'JOINTWATCH','JOINTAUTO','JOINTOFF','SHOW','PLACE') {
+foreach ($command in 'JOINTTRACE','JOINTWATCH','JOINTAUTO','JOINTOFF','SHOW','PLACE') {
     if ("STEELPROBE $command" -notin $tree.KeyinTree.KeyinHandlers.KeyinHandler.Keyin) { throw $command }
 }
-'17 rule checks and 5 key-ins passed'
+'17 audit checks, 10 preselection checks and 6 key-ins passed'
+$cases = @(
+    @('测试文件-261214220633.dgn','A1B','JointTest_'),
+    @('JointTest_AB.dgn','','缺少管道等级'),
+    @('JointTest_AB.dgn','A1B INSTR','仪表等级'),
+    @('测试文件.dgn','','JointTest_.*缺少管道等级')
+)
+foreach ($case in $cases) {
+    $msg = ''
+    try { [SteelSectionProbe.JointTests]::Parse($case[0],$case[1]) }
+    catch { $msg = $_.Exception.Message }
+    if ($msg -notmatch $case[2]) { throw "unexpected validation result $msg" }
+}
+if ([SteelSectionProbe.JointTests]::Parse('E:\test\jointtest_AB.dgn','A1B B1B') -ne 'A1B,B1B') { throw 'valid test' }
+'5 startup checks passed'
+# Exercise the production decorator without loading OPM native binaries.
+$processor = Get-Content "$root/OpenPlant/JointSpecGuard/JointSpecProcessor.cs" -Raw
+Add-Type -TypeDefinition ($processor + @'
+namespace Bentley.ECObjects.Schema { public class IECClass { public string Name = "GASKET"; } }
+namespace Bentley.ECObjects.Instance {
+    public class IECInstance { public IECClass ClassDefinition = new IECClass(); }
+    public class ECInstanceList { }
+}
+namespace Bentley.OpenPlant.Modeler.Api {
+    public interface ISpecProcessor {
+        int SelectSpec(IECInstance x,bool d,bool c);
+        ECInstanceList SelectSpec(IECInstance x,bool d);
+        ECInstanceList SelectSpec(List<IECClass> c,Hashtable h,string s,bool d,string t,Hashtable settings);
+        ECInstanceList SelectSpec(List<IECClass> c,Hashtable h,string s,bool d,string t);
+        ECInstanceList SelectSpec(IECClass c,Hashtable h,string s,bool d,string t);
+        ECInstanceList SelectSpec(IECClass c,double n,string s,bool d,string t);
+        ECInstanceList SelectSpec(List<IECClass> c,double n,string s,bool d,IECInstance old);
+        IECInstance UpdateInstanceFromSpec(IECInstance x);
+        string GetCurrentPreferenceValue(string p);
+        void FillCurrentPreferences(IECInstance x,bool f);
+        void FillCurrentPreferences(IECInstance x,IECInstance y);
+    }
+}
+namespace SteelSectionProbe {
+    static class JointSpecGuard {
+        public static bool Fail;
+        public static void QueryError(Exception ex) { }
+        public static string BeforeQuery(string kind,string[] names,string spec,bool explicitSpec) {
+            if (Fail) throw new Exception();
+            return explicitSpec ? "A1B" : spec;
+        }
+    }
+    public class ProcessorTest : ISpecProcessor {
+        List<string> calls = new List<string>();
+        ECInstanceList Record(string x) { calls.Add(x); return null; }
+        public int SelectSpec(IECInstance x,bool d,bool c){ Record("count"); return 7; }
+        public ECInstanceList SelectSpec(IECInstance x,bool d)=>Record("instance");
+        public ECInstanceList SelectSpec(List<IECClass> c,Hashtable h,string s,bool d,string t,Hashtable settings)=>Record("settings"+s);
+        public ECInstanceList SelectSpec(List<IECClass> c,Hashtable h,string s,bool d,string t)=>Record("list"+s);
+        public ECInstanceList SelectSpec(IECClass c,Hashtable h,string s,bool d,string t)=>Record("filter"+s);
+        public ECInstanceList SelectSpec(IECClass c,double n,string s,bool d,string t)=>Record("size"+s);
+        public ECInstanceList SelectSpec(List<IECClass> c,double n,string s,bool d,IECInstance old)=>Record("sizes"+s);
+        public IECInstance UpdateInstanceFromSpec(IECInstance x)=>x;
+        public string GetCurrentPreferenceValue(string p)=>p;
+        public void FillCurrentPreferences(IECInstance x,bool f){}
+        public void FillCurrentPreferences(IECInstance x,IECInstance y){}
+        public static void Run() {
+            var service = new ProcessorTest();
+            var proxy = new JointSpecProcessor(service) { Enabled = true };
+            var x = new IECInstance();
+            var c = x.ClassDefinition;
+            var list = new List<IECClass>{c};
+            var h = new Hashtable();
+            if (proxy.SelectSpec(x,false,true)!=7) throw new Exception("count");
+            proxy.SelectSpec(x,false);
+            proxy.SelectSpec(list,h,"INSTR",false,"",h);
+            proxy.SelectSpec(list,h,"INSTR",false,"");
+            proxy.SelectSpec(c,h,"INSTR",false,"");
+            proxy.SelectSpec(c,50,"INSTR",false,"");
+            proxy.SelectSpec(list,50,"INSTR",false,null);
+            proxy.SelectSpec(list,50,"INSTR",false,x);
+            JointSpecGuard.Fail = true;
+            proxy.SelectSpec(c,50,"INSTR",false,"");
+            JointSpecGuard.Fail = false;
+            proxy.Enabled = false;
+            proxy.SelectSpec(c,50,"INSTR",false,"");
+            if (string.Join(",",service.calls) != "count,instance,settingsA1B,listA1B,filterA1B,sizeA1B,sizesA1B,sizesINSTR,sizeINSTR,sizeINSTR")
+                throw new Exception(string.Join(",",service.calls));
+        }
+    }
+}
+'@)
+[SteelSectionProbe.ProcessorTest]::Run()
+'7 overloads and 3 bypass paths passed'
