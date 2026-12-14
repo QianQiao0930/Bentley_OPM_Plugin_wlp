@@ -70,6 +70,7 @@ namespace SteelSectionProbe
                 ValveActuatorPlacement.HasNativeObjects = false;
                 Check(addIn.TryUnload() == Bentley.MstnPlatformNET.AddIn.UnloadingEventArgs.Response.UnloadProceed
                     && last.IsDisposed && MainWindow.Current == null && manager.Removals == 1, "卸载解除面板注册并释放工作区");
+                Check(JointSpecGuard.Stops == 1, "拒绝卸载时保留监听，允许卸载时停止监听");
                 addIn.TryUnload(); Check(manager.Removals == 1, "重复卸载幂等");
                 LicenseService.IsActivated = true;
                 var guarded = new WorkspaceView();

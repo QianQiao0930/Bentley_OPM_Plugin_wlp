@@ -1247,3 +1247,7 @@ L1=350～6000，默认1400；原点是下接口标高的筒体轴心，0°接管
 原Python直接放置改为C#统一的预览/更新/确认。PageLastInput保存L1/角度；Begin幂等、恢复原捕捉/定位，active实例守卫和revision阻止取消/退出后的旧回调。参数失效与更新黑点，失败留旧块且禁止确认；确认解除所有权，关闭/Reset/取消仅删未确认，删除失败保留所有权可重试。模块不更改既有正式模型。
 
 11组AST白名单Python参考、67447项真实Calculator/Builder(API记录替身)/预览所有权检查通过，十二页166项布局/DPI/实际页面状态及HomeCheck/模型文字守卫通过。授权/无授权Release零警告零错误，正常/备用DLL同步。API替身与编译不代表OPM原生圆环、颜色、单位、实际交互和Undo实测，宿主需试放。
+
+## 2026-12-14 跨等级法兰试验服务
+
+基线 0e63198。Domain/JointSpecGuard 负责选库和连接件完整性规则，OpenPlant/JointSpecGuard 负责持久化事件、延迟回读和试验副本更新。命令 JOINTWATCH / JOINTAUTO / JOINTOFF 见 README。后台服务不创建预览、首页卡片或支吊架统计项。禁用与卸载必须释放监听。不要在持久化回调内写模型，不要把更新后的 SPECIFICATION 当作材料与几何正确的证明。用 pwsh -File Development/JointSpecCheck/Check.ps1 检查规则与命令，用 Development/DockingCheck 检查卸载。宿主验证前保留测试副本和管道等级限制。

@@ -10,6 +10,13 @@ namespace SteelSectionProbe {
  internal sealed class EquipmentLevelPage : TestPage, IWorkspaceBusyPage { internal EquipmentLevelPage() : base("equipment-level") { } public bool IsBusy { get; set; } }
  internal sealed class CelLibraryPage : TestPage { internal CelLibraryPage() : base("cel-library") { } }
  internal sealed class ValveActuatorPage : TestPage { internal ValveActuatorPage() : base("valve-actuator") { } }
+ internal sealed class ValveReplacementPage : TestPage { internal ValveReplacementPage() : base("valve-replacement") { } }
+ internal sealed class SurfaceInstrumentPage : TestPage { internal SurfaceInstrumentPage() : base("surface-instrument") { } }
+ internal sealed class TurnbucklePage : TestPage { internal TurnbucklePage() : base("turnbuckle") { } }
+ internal sealed class ConicalVentCapPage : TestPage { internal ConicalVentCapPage() : base("conical-vent-cap") { } }
+ internal sealed class ChimneyBasePage : TestPage { internal ChimneyBasePage() : base("chimney-base") { } }
+ internal sealed class ChimneyCablePage : TestPage { internal ChimneyCablePage() : base("chimney-cable") { } }
+ internal static class JointSpecGuard { internal static int Stops; internal static void Stop() { Stops++; } }
  internal static class ValveActuatorPlacement { internal static bool HasNativeObjects; internal static void OnHostShutdown() { } }
  internal sealed class PipeAlignmentPage : TestPage { internal PipeAlignmentPage() : base("pipe-alignment") { } }
  internal sealed class ComponentPropertiesPage : TestPage { internal ComponentPropertiesPage() : base("component-properties") { } }

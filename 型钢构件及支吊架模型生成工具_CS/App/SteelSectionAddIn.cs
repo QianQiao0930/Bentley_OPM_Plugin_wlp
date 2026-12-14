@@ -27,7 +27,7 @@ namespace SteelSectionProbe
                 NotificationManager.OutputPrompt("执行机构原生资源已被宿主使用，请正常退出 OPM 后更新插件。");
                 return;
             }
-            try { MainWindow.UnloadWindow(); }
+            try { MainWindow.UnloadWindow(); JointSpecGuard.Stop(); }
             catch (Exception ex)
             {
                 eventArgs.ResponseCode = AddIn.UnloadingEventArgs.Response.UnloadAbort;
