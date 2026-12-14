@@ -17,7 +17,8 @@ namespace SteelSectionProbe
         internal static bool Flange(IECInstance x) => JointSpecRule.IsFlangeJoint(Name(x), Read(x, "TYPE"));
         internal static string Spec(IECInstance x) => Read(x, "SPECIFICATION");
         internal static string Describe(IECInstance x) =>
-            Name(x) + "/" + Read(x, "TYPE") + "/" + x.InstanceId + "/" + Spec(x) + "/" + Read(x, "CODE") + "/" + Read(x, "SYS_ID");
+            Name(x) + "/" + Read(x, "TYPE") + "/" + x.InstanceId + "/" + Spec(x) + "/" + Read(x, "CODE") + "/" + Read(x, "SYS_ID") +
+            " SPECID=" + Read(x, "SPECID") + " ref=" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x);
 
         internal static IECInstance Load(string id)
         {

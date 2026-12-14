@@ -67,7 +67,7 @@ namespace SteelSectionProbe
                     api.SpecProcessor = processor;
                     if (!ReferenceEquals(api.SpecProcessor, processor)) throw new InvalidOperationException("查询服务注册未生效");
                     processor.Enabled = true;
-                    Log("HOOK " + processor.Original.GetType().FullName);
+                    Log("HOOK " + processor.Original.GetType().FullName + " PREFTRACE-v3");
                     Flush();
                 }
                 NotificationManager.OutputPrompt(test ? "已启用生成前选库试验 " + string.Join(",", allowed) :
@@ -128,6 +128,7 @@ namespace SteelSectionProbe
                 var relevant = JointSpecRule.IsItem(name) || Flange(x);
                 if (!relevant && name != "JOINT" && !name.EndsWith("FLANGE", StringComparison.Ordinal)) return;
                 Log(phase + " " + reason + " " + Describe(x));
+                if (phase == "pre-G" && JointSpecRule.IsItem(name)) processor?.Forget(x);
                 if (post && relevant && !string.IsNullOrEmpty(x.InstanceId))
                 {
                     if (reason == InstancePersistedReason.Added && Flange(x))

@@ -1021,7 +1021,7 @@ COM 图层集合刷新（2026-11-06）：`ModelReference.Levels` 是宿主装载
 
 ## 跨等级法兰连接试验版（OPM 2024，生成前选库）
 
-使用 bin/Release/JointPreselect/SteelSectionProbe.dll。退出旧版插件后加载新 DLL，避免重复加载同名程序集。每次加载默认关闭。测试副本可使用 JointTest_261214220633.dgn。
+使用 bin/Release/JointPrefTrace/SteelSectionProbe.dll。退出旧版插件后加载新 DLL，避免重复加载同名程序集。每次加载默认关闭。测试副本可使用 JointTest_261214220633.dgn。
 
 | OPM 键入命令 | 效果 |
 | --- | --- |
@@ -1032,6 +1032,12 @@ COM 图层集合刷新（2026-11-06）：`ModelReference.Levels` 是宿主装载
 
 在测试副本中启用 JOINTAUTO，激活 INSTR，用原生命令新放 GAUGE 对接 A1B 法兰。停顿两秒，查验生成件及日志。再试反向、同等级、非仪表连接和撤销。JOINTOFF 后确认原生行为恢复。不要保存异常结果。
 
-日志位于 `%LOCALAPPDATA%\SteelSectionProbe\logs\JointSpec\yyyyMMdd.log`，包含模型路径及实例 ID。PRESELECT / TRACE 后应出现 HOOK。QUERY 中 requested 为原参数，selected 为转发参数，OVERRIDE 表示改过参数。最终检查 post-G Added 及 joint= 的垫片、螺栓等级和料号，单看 OVERRIDE 无法证明成功。两库同料号时用隔离测试库区分材料来源。没有 QUERY 时检查原生流程是否经过该处理器。
+日志位于 `%LOCALAPPDATA%\SteelSectionProbe\logs\JointSpec\yyyyMMdd.log`，包含模型路径及实例 ID。PRESELECT / TRACE 后应出现带 PREFTRACE-v3 的 HOOK。QUERY 中 requested 为原参数，selected 为转发参数，OVERRIDE 表示改过参数。最终检查 post-G Added 及 joint= 的垫片、螺栓等级和料号，单看 OVERRIDE 无法证明成功。两库同料号时用隔离测试库区分材料来源。没有 QUERY 时检查原生流程是否经过该处理器。
 
 仅转发明确的 GASKET、BOLT、STUD_BOLT 新建选型，且须确认 FLANGED 端口、INSTR 与指定管道法兰、当前放置工具的临时对象或两端共同指向刚新增的连接。查询调用栈、OPM 2024 内部端口字段或关联信息缺失时保留原参数。已有实例、混合类型和不带等级参数的重载原样通过。模型切换或撤销被检测到后重新启用。不会在生成后改写模型或更改激活等级。若原生查询未走此接口、使用缓存或信息不足，仍可能生成原等级的配件。尚需宿主实测。
+
+### 生成前偏好填充跟踪（第三版）
+
+按 QUERY → RETURN / RESULT → PREF_BEFORE / PREF_AFTER → pre-G Added → post-G Added → joint= 核对。部分流程可能不经过偏好回调。ref 是本次运行中对象的诊断哈希，不能用作数据库 ID。CINF_F1263AA 的等级库 SYS_ID 对应模型 SPECID，可与实际 MDB 记录交叉核对。空值不证明查到了哪个库。
+
+JOINTTRACE 只记录。JOINTAUTO 仅当 INSTR 查询已转发到允许的管道等级、返回的新对象本身已有目标等级、SPECID 与 CODE 非空且保持一致、同一对象在偏好填充时从目标等级变为 INSTR，才会在写入前尝试保留原等级，并记录 PREF_RESTORE。跟踪最长五秒，写入前事件解除跟踪。查询返回等级为空或已经为 INSTR、实例复制、记录变化、缺少字段时均不改属性。最终以模型实际等级、SPECID 和几何验证为准。

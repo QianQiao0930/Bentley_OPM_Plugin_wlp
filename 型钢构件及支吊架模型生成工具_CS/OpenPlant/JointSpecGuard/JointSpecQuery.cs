@@ -13,6 +13,13 @@ namespace SteelSectionProbe
     {
         private static JointSpecProcessor processor;
 
+        internal static bool CanTrace => !busy && timer != null && timer.Dispatcher.CheckAccess();
+
+        internal static bool CanPreserve(string target) =>
+            CanTrace && allowed.Any(s => JointSpecRule.Same(s, target)) && Context() == model &&
+            !TransactionManager.IsUndoInProgress && LicenseService.IsActivated &&
+            ReferenceEquals(api.SpecProcessor, processor);
+
         internal static void QueryError(Exception error)
         {
             if (timer == null || !timer.Dispatcher.CheckAccess()) return;

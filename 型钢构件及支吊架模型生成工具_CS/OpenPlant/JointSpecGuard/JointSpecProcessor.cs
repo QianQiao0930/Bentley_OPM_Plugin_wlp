@@ -8,7 +8,7 @@ using Bentley.OpenPlant.Modeler.Api;
 
 namespace SteelSectionProbe
 {
-    // Decorate the native processor. Never edit EC instances or retry a native call.
+    // Each native call runs exactly once. Only a transient result can retain its original grade.
     internal sealed class JointSpecProcessor : ISpecProcessor
     {
         internal readonly ISpecProcessor Original;
@@ -28,14 +28,38 @@ namespace SteelSectionProbe
             try
             {
                 string actual = spec;
+                string[] names = Array.Empty<string>();
                 try
                 {
-                    var names = many != null ? many.Select(c => c.Name).ToArray()
+                    names = many != null ? many.Select(c => c.Name).ToArray()
                         : one == null ? Array.Empty<string>() : new[] { one.Name };
                     actual = JointSpecGuard.BeforeQuery(kind, names, spec, explicitSpec);
                 }
                 catch (Exception error) { JointSpecGuard.QueryError(error); }
-                return native(actual);
+                var result = native(actual);
+                try
+                {
+                    if (Enabled && JointSpecGuard.CanTrace && names.Any(JointSpecRule.IsItem))
+                    {
+                        var rows = (object)result as ECInstanceList;
+                        var changed = explicitSpec && !JointSpecRule.Same(spec, actual)
+                            && JointSpecRule.Same(spec, "INSTR") && JointSpecGuard.CanPreserve(actual);
+                        JointSpecGuard.Log("RETURN " + kind + " selected=" + actual +
+                            " rows=" + (rows == null ? "none/count" : rows.Count.ToString()));
+                        if (rows != null)
+                            foreach (IECInstance row in rows)
+                            {
+                                if (row == null) continue;
+                                Forget(row);
+                                var candidate = new Selection(row, actual);
+                                bool track = changed && names.Contains(candidate.Class) && candidate.Matches(row);
+                                if (track) selections.Add(row, candidate);
+                                JointSpecGuard.Log("RESULT " + JointSpecAudit.Describe(row) + " tracked=" + track);
+                            }
+                    }
+                }
+                catch (Exception error) { JointSpecGuard.QueryError(error); }
+                return result;
             }
             finally { depth--; }
         }
@@ -56,7 +80,73 @@ namespace SteelSectionProbe
             Select(old == null ? "list-size" : "existing", null, c, spec, old == null, s => Original.SelectSpec(c, size, s, dialog, old));
         public IECInstance UpdateInstanceFromSpec(IECInstance x) => Original.UpdateInstanceFromSpec(x);
         public string GetCurrentPreferenceValue(string name) => Original.GetCurrentPreferenceValue(name);
-        public void FillCurrentPreferences(IECInstance x, bool fields) => Original.FillCurrentPreferences(x, fields);
-        public void FillCurrentPreferences(IECInstance x, IECInstance template) => Original.FillCurrentPreferences(x, template);
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IECInstance, Selection> selections =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<IECInstance, Selection>();
+
+        internal void Forget(IECInstance x) => selections.Remove(x);
+
+        private sealed class Selection
+        {
+            internal readonly string Class, Target;
+            private readonly string code, id;
+            private readonly long started = System.Diagnostics.Stopwatch.GetTimestamp();
+
+            internal Selection(IECInstance x, string target)
+            {
+                Class = x.ClassDefinition.Name;
+                Target = target;
+                id = JointSpecAudit.Read(x, "SPECID");
+                code = JointSpecAudit.Read(x, "CODE");
+            }
+
+            internal bool Matches(IECInstance x, bool after = false)
+            {
+                return (string.IsNullOrEmpty(x.InstanceId) || x.InstanceId == "mechanical") &&
+                    System.Diagnostics.Stopwatch.GetTimestamp() - started <= 5L * System.Diagnostics.Stopwatch.Frequency &&
+                    JointSpecRule.IsItem(Class) && Class == x.ClassDefinition.Name &&
+                    id.Length > 0 && id == JointSpecAudit.Read(x, "SPECID") &&
+                    code.Length > 0 && code == JointSpecAudit.Read(x, "CODE") &&
+                    JointSpecRule.Same(JointSpecAudit.Spec(x), after ? "INSTR" : Target);
+            }
+        }
+
+        private void Fill(IECInstance x, string kind, Action native)
+        {
+            if (!Enabled || x == null || !JointSpecGuard.CanTrace) { native(); return; }
+            Selection candidate = null;
+            bool trace = false, preserve = false;
+            try
+            {
+                trace = JointSpecRule.IsItem(x.ClassDefinition.Name);
+                if (trace)
+                {
+                    JointSpecGuard.Log("PREF_BEFORE " + kind + " " + JointSpecAudit.Describe(x));
+                    preserve = selections.TryGetValue(x, out candidate) && candidate.Matches(x)
+                        && JointSpecGuard.CanPreserve(candidate.Target);
+                }
+            }
+            catch (Exception error) { JointSpecGuard.QueryError(error); }
+            try { native(); }
+            catch { Forget(x); throw; }
+            if (!trace) return;
+            try
+            {
+                JointSpecGuard.Log("PREF_AFTER " + kind + " " + JointSpecAudit.Describe(x));
+                if (preserve && Enabled && candidate.Matches(x, true) &&
+                    selections.TryGetValue(x, out var current) && ReferenceEquals(candidate, current) &&
+                    JointSpecGuard.CanPreserve(candidate.Target))
+                {
+                    Forget(x);
+                    x["SPECIFICATION"].StringValue = candidate.Target;
+                    JointSpecGuard.Log("PREF_RESTORE " + JointSpecAudit.Describe(x));
+                }
+            }
+            catch (Exception error) { JointSpecGuard.QueryError(error); }
+        }
+
+        public void FillCurrentPreferences(IECInstance x, bool fields) =>
+            Fill(x, "fields=" + fields, () => Original.FillCurrentPreferences(x, fields));
+        public void FillCurrentPreferences(IECInstance x, IECInstance template) =>
+            Fill(x, "template", () => Original.FillCurrentPreferences(x, template));
     }
 }
