@@ -88,6 +88,7 @@ namespace SteelSectionProbe
         private sealed class Selection
         {
             internal readonly string Class, Target;
+            internal bool Restored;
             private readonly string code, id, source;
             private readonly long started = System.Diagnostics.Stopwatch.GetTimestamp();
 
@@ -135,7 +136,10 @@ namespace SteelSectionProbe
                 if (trace)
                 {
                     JointSpecGuard.Log("PREF_BEFORE " + kind + " " + JointSpecAudit.Describe(x));
-                    preserve = selections.TryGetValue(x, out candidate) && candidate.Matches(x)
+                    // JointConnection writes the requested spec between two template calls.
+                    // Only accept an INSTR entry after a verified restore on this exact row.
+                    preserve = selections.TryGetValue(x, out candidate)
+                        && (candidate.Matches(x) || (candidate.Restored && candidate.Matches(x, true)))
                         && JointSpecGuard.CanPreserve(candidate.Target);
                 }
             }
@@ -154,7 +158,8 @@ namespace SteelSectionProbe
                     x["SPECIFICATION"].StringValue = candidate.Target;
                     if (!JointSpecRule.Same(JointSpecAudit.Spec(x), candidate.Target))
                         throw new InvalidOperationException("等级恢复后回读不符");
-                    JointSpecGuard.Log("PREF_RESTORE " + JointSpecAudit.Describe(x));
+                    JointSpecGuard.Log("PREF_RESTORE " + JointSpecAudit.Describe(x) + " repeat=" + candidate.Restored);
+                    candidate.Restored = true;
                 }
             }
             catch (Exception error) { JointSpecGuard.QueryError(error); }

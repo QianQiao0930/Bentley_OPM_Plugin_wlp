@@ -156,6 +156,7 @@ namespace SteelSectionProbe {
                 throw new Exception(string.Join(",",service.calls));
             proxy.Enabled = true;
             // Replay the two template fills before pre-G Added in the 23:14 OPM trace.
+            foreach (bool resetBetween in new[]{false,true})
             foreach (var source in new[]{"A1B.mdb48","A1B.mdb49","INSTR.mdb48","A1B.mdb","A1B.mdb48x",":56FF00000001:158C450000"}) {
                 bool bolt = source == "A1B.mdb49";
                 bool valid = source == "A1B.mdb48" || bolt;
@@ -167,6 +168,7 @@ namespace SteelSectionProbe {
                 service.rows = new ECInstanceList {row};
                 proxy.SelectSpec(classes,h,"INSTR",false,"");
                 for (int pass=1;pass<=2;pass++) {
+                    if (resetBetween && pass == 2) row["SPECIFICATION"].StringValue = "INSTR";
                     proxy.FillCurrentPreferences(row,x);
                     if (JointSpecAudit.Spec(row) != (valid ? "A1B" : "INSTR"))
                         throw new Exception(source + " template pass " + pass);
@@ -200,4 +202,4 @@ namespace SteelSectionProbe {
 }
 '@)
 [SteelSectionProbe.ProcessorTest]::Run()
-'7 overloads, 3 bypass paths and 12 preference scenarios and 6 double-fill replays passed'
+'7 overloads, 3 bypass paths and 12 preference scenarios and 12 double-fill replays passed'
