@@ -1250,6 +1250,6 @@ L1=350～6000，默认1400；原点是下接口标高的筒体轴心，0°接管
 
 ## 2026-12-14 仪表法兰配件选库
 
-V6 基线 f93b57e。正式入口 joint-spec / STEELPROBE JOINTSPEC，移除四个试验命令和测试文件名前缀。首页现有 43 个可用功能，建模 22 项。Domain/JointSpecGuard 负责匹配规则与配置验证，Infrastructure/JointSpec 读取当前工作集等级库清单并按目录保存，UI/JointSpec 使用 PrototypeTheme。服务按活动模型显式启用，页面退出只停状态定时器，禁用及插件卸载恢复查询服务。无预览写入、无支吊架统计。
+V6 基线 f93b57e。正式入口 joint-spec / STEELPROBE JOINTSPEC，移除四个试验命令和测试文件名前缀。合并管嘴位号刷新后首页有 44 个可用功能，建模 22 项、支吊架 18 项、查询 4 项。Domain/JointSpecGuard 负责匹配规则与配置验证，Infrastructure/JointSpec 读取当前工作集等级库清单并按目录保存，UI/JointSpec 使用 PrototypeTheme。服务按活动模型显式启用，页面退出只停状态定时器，禁用及插件卸载恢复查询服务。无预览写入、无支吊架统计。
 
 保留 V6 的新建连接判断、SPECID + CODE + 同对象验证、偏好填充和迟到覆盖保护。只在临时查询对象上恢复等级，pre-G 解除监听，不在持久化事件内改写。使用 Development/JointSpecCheck/Check.ps1、dotnet run --project Development/JointSpecCheck 及 HomeCheck、HomeUiCheck、DockingCheck 回归。真实 OPM 项目必须另验工作集发现、分别勾选、重载、撤销、参考文件与 ISO。

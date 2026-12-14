@@ -8,6 +8,7 @@ namespace SteelSectionProbe
         string PageId { get; } string PageTitle { get; } string PageSubtitle { get; } FrameworkElement View { get; }
         void OnActivated(); void OnDeactivated(); void OnWorkspaceClosing();
     }
+    internal interface IWorkspaceBusyPage { bool IsBusy { get; } }
     internal static class ProductInfo { internal const string DisplayVersion="V0.0.3", AuthorName="魏", AuthorEmail="yo196544wobi@163.com"; }
     internal static class LicenseService
     {

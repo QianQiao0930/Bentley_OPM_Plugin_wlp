@@ -27,8 +27,9 @@ namespace SteelSectionProbe
                 var results=(DataGrid)query.FindName("ResultItems");results.ItemsSource=new[]{new PropertyFixture{Label="公称直径",Value="DN100"},new PropertyFixture{Label="管道号",Value="P-1001"},new PropertyFixture{Label="构件类型",Value="PIPE"},new PropertyFixture{Label="几何信息",Value="这是用于检查长属性自动换行的示例文本，不读取用户模型。"}};
                 var stats=new SupportStatisticsPage();((TextBlock)stats.FindName("TotalText")).Text="12 套";((TextBlock)stats.FindName("CountText")).Text="整组12条 · 构件48条 · 材料8项";((TextBlock)stats.FindName("FileText")).Text="示例文件.dgn · 读取时间：展示夹具";
                 var lineCoordinates=LineCoordinateUiChecks.Run(Check);
+                var nozzleTags=NozzleTagUiChecks.Run(Check);
                 ((DataGrid)stats.FindName("TypeGrid")).ItemsSource=new[]{new StatisticsFixture{SupportType="Q1 大管支撑小管",AssemblyCount=4,AssemblyTags="Q1-1-C-DN100-DN80-500"}};
-                foreach(var pair in new[]{Tuple.Create("component-properties",(UserControl)query),Tuple.Create("line-coordinates",(UserControl)lineCoordinates),Tuple.Create("support-statistics",(UserControl)stats),Tuple.Create("activation",(UserControl)new ActivationPage()),Tuple.Create("about",(UserControl)new AboutPage())})
+                foreach(var pair in new[]{Tuple.Create("component-properties",(UserControl)query),Tuple.Create("line-coordinates",(UserControl)lineCoordinates),Tuple.Create("support-statistics",(UserControl)stats),Tuple.Create("nozzle-tag-refresh",(UserControl)nozzleTags),Tuple.Create("activation",(UserControl)new ActivationPage()),Tuple.Create("about",(UserControl)new AboutPage())})
                 {
                     var page=pair.Item2;host.Content=page;NativePanelLayout.Apply(page);
                     if(page is ActivationPage activation)activation.OnActivated();
@@ -50,8 +51,17 @@ namespace SteelSectionProbe
                         Check(selection.TranslatePoint(new Point(),root)==selectionBefore,"直线点取区不随参数滚动");
                         foreach(var box in Children<TextBox>(page).Where(b=>b.Name.EndsWith("Text")&&b.Name!="SelectionText"))Check(box.ActualHeight>=34&&box.ActualWidth>120,"坐标输入高度/宽度(两列) "+box.Name);
                     }
+                    if(page is NozzleTagPage)
+                    {
+                        var refresh=(Button)page.FindName("RefreshButton");
+                        var scroll=(ScrollViewer)page.FindName("NozzleScroll");
+                        var before=refresh.TranslatePoint(new Point(),root);
+                        scroll.ScrollToEnd();Arrange(root);
+                        Check(scroll.VerticalOffset>0 && refresh.TranslatePoint(new Point(),root)==before,"管嘴列表可滚动且刷新按钮固定");
+                    }
                 }
                 lineCoordinates.OnWorkspaceClosing();
+                nozzleTags.OnWorkspaceClosing();
                 Check(results.Columns.Count==2,"查询结果全部列保留");Check(((DataGrid)stats.FindName("SupportGrid")).Columns.Count==6,"支吊架全部列保留");Check(((DataGrid)stats.FindName("MaterialGrid")).Columns.Count==6,"材料全部列保留");
                 var act=new ActivationPage();host.Content=act;act.OnActivated();act.FindName("ActivationCodeText");var input=(TextBox)act.FindName("ActivationCodeText");input.Text="无效展示输入";act.OnDeactivated();Check(input.Text=="","真实页面离开清理授权输入");
                 LicenseService.IsLicensingEnabled=false;var unlicensed=new AboutPage();host.Content=unlicensed;Arrange(root);Check(((FrameworkElement)unlicensed.FindName("LicensingCard")).Visibility==Visibility.Collapsed,"无授权版作者页隐藏授权卡片");Save(root,Path.Combine(output,"about-unlicensed-400-880.png"));

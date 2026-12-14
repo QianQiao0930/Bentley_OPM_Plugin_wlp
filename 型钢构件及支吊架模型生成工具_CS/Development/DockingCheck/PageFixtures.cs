@@ -10,6 +10,7 @@ namespace SteelSectionProbe {
  internal sealed class EquipmentLevelPage : TestPage, IWorkspaceBusyPage { internal EquipmentLevelPage() : base("equipment-level") { } public bool IsBusy { get; set; } }
  internal sealed class CelLibraryPage : TestPage { internal CelLibraryPage() : base("cel-library") { } }
  internal sealed class ValveActuatorPage : TestPage { internal ValveActuatorPage() : base("valve-actuator") { } }
+ internal sealed class NozzleTagPage : TestPage { internal NozzleTagPage() : base("nozzle-tag-refresh") { } }
  internal sealed class JointSpecPage : TestPage { internal JointSpecPage() : base("joint-spec") { } }
  internal sealed class ValveReplacementPage : TestPage { internal ValveReplacementPage() : base("valve-replacement") { } }
  internal sealed class SurfaceInstrumentPage : TestPage { internal SurfaceInstrumentPage() : base("surface-instrument") { } }

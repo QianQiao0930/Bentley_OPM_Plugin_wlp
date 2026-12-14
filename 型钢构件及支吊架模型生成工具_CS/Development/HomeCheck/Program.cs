@@ -102,10 +102,10 @@ namespace SteelSectionProbe
                 ready.Add(feature);
             }
 
-            Equal(ready.Count, 43, "可用功能数");
+            Equal(ready.Count, 44, "可用功能数");
             Equal(placeholders, 1, "规划中占位卡数");
             Equal(Order(HomeFeatureRanker.Rank(all, new Dictionary<string, HomePreferenceRecord>(), Now)),
-                "steel-sections,steel-handrail,tank-spiral-stair,tank-ladder,wall-ladder,magnetic-level-gauge,component-properties,line-coordinates,equipment-level,cel-library,valve-actuator,pipe-alignment,turnbuckle,conical-vent-cap,chimney-base,chimney-cable,elbow-trunnion,surface-instrument,valve-replacement,joint-spec,support-statistics,tank-manhole,square-manhole,solid-nozzle,fire-cabinet,hose-cabinet," +
+                "steel-sections,steel-handrail,tank-spiral-stair,tank-ladder,wall-ladder,magnetic-level-gauge,component-properties,line-coordinates,equipment-level,cel-library,valve-actuator,pipe-alignment,turnbuckle,conical-vent-cap,chimney-base,chimney-cable,elbow-trunnion,surface-instrument,valve-replacement,joint-spec,support-statistics,nozzle-tag-refresh,tank-manhole,square-manhole,solid-nozzle,fire-cabinet,hose-cabinet," +
                 "pipe-clamp,q1-small-pipe-support,support-binding,vertical-pipe-support,cold-riser-guide,g2-anchor-plate,n1-cantilever,n2-cantilever,n3-single-bracket,n4-double-bracket,d2-cantilever,triangle-bracket,l-bracket,portal-frame,t-frame,pad-plate,n8-connection-plate,",
                 "清单出厂顺序");
         }
@@ -172,6 +172,7 @@ namespace SteelSectionProbe
             Equal(byId["support-statistics"], HomeCategories.Stats, "支吊架统计分区");
             Equal(byId["component-properties"], HomeCategories.Stats, "构件特性查询分区");
             Equal(byId["line-coordinates"], HomeCategories.Stats, "直线坐标修改分区");
+            Equal(byId["nozzle-tag-refresh"], HomeCategories.Stats, "管嘴位号刷新分区");
             Equal(byId["equipment-level"], HomeCategories.Modeling, "设备图层与颜色分区");
             Equal(byId["cel-library"], HomeCategories.Modeling, "CEL构件放置分区");
             Equal(byId["valve-actuator"], HomeCategories.Modeling, "阀门执行机构分区");
@@ -211,7 +212,7 @@ namespace SteelSectionProbe
         {
             List<HomeEntry> entries = HomeFeatureRanker.Rank(HomeFeatureCatalog.All(),
                 new Dictionary<string, HomePreferenceRecord>(), Now);
-            Equal(entries.Count, 44, "冷启动条目数");
+            Equal(entries.Count, 45, "冷启动条目数");
             Equal(PinnedOrder(entries), "", "冷启动不应有置顶项");
             for (int i = 1; i < entries.Count; i++)
             {
