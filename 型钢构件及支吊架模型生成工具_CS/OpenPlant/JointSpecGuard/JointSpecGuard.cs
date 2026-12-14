@@ -67,10 +67,10 @@ namespace SteelSectionProbe
                     api.SpecProcessor = processor;
                     if (!ReferenceEquals(api.SpecProcessor, processor)) throw new InvalidOperationException("查询服务注册未生效");
                     processor.Enabled = true;
-                    Log("HOOK " + processor.Original.GetType().FullName + " PREFTRACE-v5");
+                    Log("HOOK " + processor.Original.GetType().FullName + " PREFTRACE-v6");
                     Flush();
                 }
-                NotificationManager.OutputPrompt(test ? "已启用 V5 生成前选库试验 " + string.Join(",", allowed) :
+                NotificationManager.OutputPrompt(test ? "已启用 V6 生成前选库试验 " + string.Join(",", allowed) :
                     trace ? "已启用等级查询跟踪，不改选库" : "法兰只读监听已启用 " + Folder);
             }
             catch (Exception e)
@@ -93,6 +93,7 @@ namespace SteelSectionProbe
             if (processor != null)
             {
                 processor.Enabled = false;
+                processor.Cleanup(true);
                 if (ReferenceEquals(api.SpecProcessor, processor)) api.SpecProcessor = processor.Original;
                 processor = null;
             }
@@ -168,6 +169,8 @@ namespace SteelSectionProbe
             {
                 if (Context() != model || TransactionManager.IsUndoInProgress || !LicenseService.IsActivated)
                     throw new InvalidOperationException("已切换模型、撤销或授权状态改变");
+                processor?.Cleanup(false);
+                if (processor?.HasPendingListeners == true) timer.Start();
                 var seen = new HashSet<string>();
                 foreach (var entry in pending)
                 {

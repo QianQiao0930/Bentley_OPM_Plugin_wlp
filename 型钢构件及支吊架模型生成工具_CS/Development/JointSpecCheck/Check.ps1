@@ -69,11 +69,21 @@ $processor = Get-Content "$root/OpenPlant/JointSpecGuard/JointSpecProcessor.cs" 
 Add-Type -TypeDefinition ($processor.Replace('JointSpecRule','ProcessorRule') + @'
 namespace Bentley.ECObjects.Schema { public class IECClass { public string Name = "GASKET"; } }
 namespace Bentley.ECObjects.Instance {
-    public class Value { public string StringValue = "A1B"; }
+    public class ECPropertyValueChangedEventArgs : EventArgs { public Value PropertyValue; }
+    public class Value {
+        public IECInstance Instance;
+        public string AccessString = "SPECIFICATION";
+        string data = "A1B";
+        public string StringValue { get => data; set { data = value; Instance.Notify(this); } }
+    }
     public class IECInstance {
         public IECClass ClassDefinition = new IECClass();
         public string InstanceId = "mechanical", Code = "ABC", Id = "row-1";
         readonly Value spec = new Value();
+        public IECInstance() { spec.Instance = this; }
+        public event EventHandler<ECPropertyValueChangedEventArgs> ECPropertyValueChanged;
+        public void Notify(Value v) => ECPropertyValueChanged?.Invoke(this,new ECPropertyValueChangedEventArgs{PropertyValue=v});
+        public int Listeners => ECPropertyValueChanged?.GetInvocationList().Length ?? 0;
         public Value this[string key] => spec;
     }
     public class ECInstanceList : List<IECInstance> { }
@@ -173,9 +183,31 @@ namespace SteelSectionProbe {
                     if (JointSpecAudit.Spec(row) != (valid ? "A1B" : "INSTR"))
                         throw new Exception(source + " template pass " + pass);
                 }
+                row.InstanceId = "mechanical";
+                row["SPECIFICATION"].StringValue = "INSTR";
+                if (JointSpecAudit.Spec(row) != (valid ? "A1B" : "INSTR"))
+                    throw new Exception(source + " late overwrite");
                 proxy.Forget(row);
+                if (row.Listeners != 0) throw new Exception("listener retained");
                 proxy.FillCurrentPreferences(row,x);
                 if (JointSpecAudit.Spec(row) != "INSTR") throw new Exception("stale tracking");
+            }
+            for (int n = 0; n < 6; n++) {
+                var fresh = new IECInstance { InstanceId = "A1B.mdb48" };
+                service.rows = new ECInstanceList {fresh};
+                proxy.SelectSpec(list,h,"INSTR",false,"");
+                proxy.FillCurrentPreferences(fresh,x);
+                if (fresh.Listeners != 1) throw new Exception("missing listener");
+                if (n == 0) fresh.InstanceId = ":56FF00000001:1551630000";
+                if (n == 1) fresh.Code = "changed";
+                if (n == 2) fresh.Id = "changed";
+                if (n == 3) JointSpecGuard.Auto = false;
+                if (n == 4) proxy.Cleanup(true);
+                fresh["SPECIFICATION"].StringValue = n == 5 ? "OTHER" : "INSTR";
+                if (JointSpecAudit.Spec(fresh) == "A1B") throw new Exception("unsafe late restore " + n);
+                proxy.Cleanup(true);
+                if (fresh.Listeners != 0 || proxy.HasPendingListeners) throw new Exception("cleanup");
+                JointSpecGuard.Auto = true;
             }
             for (int i = 0; i < 12; i++) {
                 var row = new IECInstance();
@@ -202,4 +234,4 @@ namespace SteelSectionProbe {
 }
 '@)
 [SteelSectionProbe.ProcessorTest]::Run()
-'7 overloads, 3 bypass paths and 12 preference scenarios and 12 double-fill replays passed'
+'7 overloads, 3 bypass paths and 12 preference scenarios and 12 late-write replays, 6 exclusion checks passed'

@@ -83,12 +83,71 @@ namespace SteelSectionProbe
         private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IECInstance, Selection> selections =
             new System.Runtime.CompilerServices.ConditionalWeakTable<IECInstance, Selection>();
 
-        internal void Forget(IECInstance x) => selections.Remove(x);
+        private readonly List<WeakReference<IECInstance>> watched = new List<WeakReference<IECInstance>>();
+        private bool filling, restoring;
+
+        internal void Forget(IECInstance x)
+        {
+            if (selections.Remove(x)) x.ECPropertyValueChanged -= Changed;
+        }
+
+        internal bool HasPendingListeners => watched.Count != 0;
+
+        internal void Cleanup(bool all)
+        {
+            for (int i = watched.Count - 1; i >= 0; i--)
+            {
+                if (watched[i].TryGetTarget(out var row) && selections.TryGetValue(row, out var candidate))
+                {
+                    if (!all && !candidate.Expired) continue;
+                    Forget(row);
+                }
+                watched.RemoveAt(i);
+            }
+        }
+
+        private void Watch(IECInstance x, Selection candidate)
+        {
+            if (!candidate.Watched)
+            {
+                watched.Add(new WeakReference<IECInstance>(x));
+                candidate.Watched = true;
+            }
+            // Some native preference calls reset the instance event list.
+            x.ECPropertyValueChanged -= Changed;
+            x.ECPropertyValueChanged += Changed;
+            JointSpecGuard.Log("WATCH_SPEC " + JointSpecAudit.Describe(x));
+        }
+
+        private void Changed(object sender, ECPropertyValueChangedEventArgs args)
+        {
+            if (!Enabled || restoring || filling || !JointSpecGuard.CanTrace) return;
+            try
+            {
+                var property = args?.PropertyValue;
+                if (property?.AccessString != "SPECIFICATION") return;
+                var row = property.Instance;
+                if (row == null || !selections.TryGetValue(row, out var candidate)) return;
+                JointSpecGuard.Log("SPEC_CHANGED " + JointSpecAudit.Describe(row));
+                if (!candidate.Matches(row, true) || !JointSpecGuard.CanPreserve(candidate.Target)) return;
+                restoring = true;
+                try
+                {
+                    property.StringValue = candidate.Target;
+                    if (!JointSpecRule.Same(JointSpecAudit.Spec(row), candidate.Target))
+                        throw new InvalidOperationException("临时实例等级恢复失败");
+                    JointSpecGuard.Log("LATE_RESTORE " + JointSpecAudit.Describe(row));
+                }
+                finally { restoring = false; }
+            }
+            catch (Exception error) { JointSpecGuard.QueryError(error); }
+        }
 
         private sealed class Selection
         {
             internal readonly string Class, Target;
-            internal bool Restored;
+            internal bool Restored, Watched;
+            internal bool Expired => System.Diagnostics.Stopwatch.GetTimestamp() - started > 5L * System.Diagnostics.Stopwatch.Frequency;
             private readonly string code, id, source;
             private readonly long started = System.Diagnostics.Stopwatch.GetTimestamp();
 
@@ -117,7 +176,7 @@ namespace SteelSectionProbe
             internal bool Matches(IECInstance x, bool after = false)
             {
                 return IsQueryResult(x.InstanceId) &&
-                    System.Diagnostics.Stopwatch.GetTimestamp() - started <= 5L * System.Diagnostics.Stopwatch.Frequency &&
+                    !Expired &&
                     JointSpecRule.IsItem(Class) && Class == x.ClassDefinition.Name &&
                     id.Length > 0 && id == JointSpecAudit.Read(x, "SPECID") &&
                     code.Length > 0 && code == JointSpecAudit.Read(x, "CODE") &&
@@ -144,8 +203,11 @@ namespace SteelSectionProbe
                 }
             }
             catch (Exception error) { JointSpecGuard.QueryError(error); }
+            var previous = filling;
+            filling = true;
             try { native(); }
             catch { Forget(x); throw; }
+            finally { filling = previous; }
             if (!trace) return;
             try
             {
@@ -155,12 +217,17 @@ namespace SteelSectionProbe
                     JointSpecGuard.CanPreserve(candidate.Target))
                 {
                     // OPM fills the same object twice. Capture releases it at pre-G Added.
-                    x["SPECIFICATION"].StringValue = candidate.Target;
+                    restoring = true;
+                    try { x["SPECIFICATION"].StringValue = candidate.Target; }
+                    finally { restoring = false; }
                     if (!JointSpecRule.Same(JointSpecAudit.Spec(x), candidate.Target))
                         throw new InvalidOperationException("等级恢复后回读不符");
                     JointSpecGuard.Log("PREF_RESTORE " + JointSpecAudit.Describe(x) + " repeat=" + candidate.Restored);
                     candidate.Restored = true;
                 }
+                if (preserve && Enabled && candidate.Matches(x) && JointSpecGuard.CanPreserve(candidate.Target)
+                    && selections.TryGetValue(x, out var live) && ReferenceEquals(live, candidate))
+                    Watch(x, candidate);
             }
             catch (Exception error) { JointSpecGuard.QueryError(error); }
         }

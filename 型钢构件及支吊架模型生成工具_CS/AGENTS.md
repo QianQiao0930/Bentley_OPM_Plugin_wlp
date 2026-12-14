@@ -1255,3 +1255,4 @@ JOINTAUTO 启动校验在 JointSpecRule.TestSpecs，先校验再停止旧监听�
 第三版 JointPrefTrace 记录 RESULT、PREF_BEFORE/AFTER 和 SPECID。只允许在偏好回调内对同一临时实例恢复经核对的原始目标等级，不在持久化事件内写入。模拟测试覆盖十二种偏好场景，仍需 OPM 宿主实测。
 第四版 JointPrefV4 只接受目标库名.mdb加数字的查询行或原有临时标识。23:14 实测同对象有两次 template 填充，第一次恢复后继续跟踪，pre-G 写入前解除。Check.ps1 含双次覆盖回归。
 第五版 JointPrefV5 覆盖 23:21 实测时序。首次恢复回读成功后，同一查询对象在第二次偏好填充前被 OPM 改回 INSTR 时继续核对 SPECID、CODE 和临时 ID。不能放宽首次查询等级检查。
+第六版 JointPrefV6 针对 23:26 实测两次恢复后仍被覆盖的情况。偏好填充后可在原查询临时实例的 ECPropertyValueChanged 内保护 SPECIFICATION，禁止写入持久化对象。pre-G 解绑，超时、禁用、卸载清理。
