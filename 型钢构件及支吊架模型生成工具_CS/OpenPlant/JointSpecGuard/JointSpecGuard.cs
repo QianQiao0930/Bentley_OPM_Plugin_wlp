@@ -67,7 +67,7 @@ namespace SteelSectionProbe
                     api.SpecProcessor = processor;
                     if (!ReferenceEquals(api.SpecProcessor, processor)) throw new InvalidOperationException("查询服务注册未生效");
                     processor.Enabled = true;
-                    Log("HOOK " + processor.Original.GetType().FullName + " PREFTRACE-v3");
+                    Log("HOOK " + processor.Original.GetType().FullName + " PREFTRACE-v4");
                     Flush();
                 }
                 NotificationManager.OutputPrompt(test ? "已启用生成前选库试验 " + string.Join(",", allowed) :

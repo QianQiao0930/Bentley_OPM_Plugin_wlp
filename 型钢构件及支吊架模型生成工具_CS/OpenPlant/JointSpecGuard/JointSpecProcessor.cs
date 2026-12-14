@@ -88,20 +88,34 @@ namespace SteelSectionProbe
         private sealed class Selection
         {
             internal readonly string Class, Target;
-            private readonly string code, id;
+            private readonly string code, id, source;
             private readonly long started = System.Diagnostics.Stopwatch.GetTimestamp();
 
             internal Selection(IECInstance x, string target)
             {
                 Class = x.ClassDefinition.Name;
                 Target = target;
+                source = x.InstanceId;
                 id = JointSpecAudit.Read(x, "SPECID");
                 code = JointSpecAudit.Read(x, "CODE");
             }
 
+            // Before insertion OPM uses a catalogue row ID, e.g. A1B.mdb48.
+            // Accept only the selected database and a strictly numeric row suffix.
+            private bool IsQueryResult(string current)
+            {
+                if (string.IsNullOrEmpty(current) || current == "mechanical") return true;
+                var prefix = Target + ".mdb";
+                if (current != source || !current.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    || current.Length == prefix.Length) return false;
+                for (int i = prefix.Length; i < current.Length; i++)
+                    if (current[i] < '0' || current[i] > '9') return false;
+                return true;
+            }
+
             internal bool Matches(IECInstance x, bool after = false)
             {
-                return (string.IsNullOrEmpty(x.InstanceId) || x.InstanceId == "mechanical") &&
+                return IsQueryResult(x.InstanceId) &&
                     System.Diagnostics.Stopwatch.GetTimestamp() - started <= 5L * System.Diagnostics.Stopwatch.Frequency &&
                     JointSpecRule.IsItem(Class) && Class == x.ClassDefinition.Name &&
                     id.Length > 0 && id == JointSpecAudit.Read(x, "SPECID") &&
@@ -136,8 +150,10 @@ namespace SteelSectionProbe
                     selections.TryGetValue(x, out var current) && ReferenceEquals(candidate, current) &&
                     JointSpecGuard.CanPreserve(candidate.Target))
                 {
-                    Forget(x);
+                    // OPM fills the same object twice. Capture releases it at pre-G Added.
                     x["SPECIFICATION"].StringValue = candidate.Target;
+                    if (!JointSpecRule.Same(JointSpecAudit.Spec(x), candidate.Target))
+                        throw new InvalidOperationException("等级恢复后回读不符");
                     JointSpecGuard.Log("PREF_RESTORE " + JointSpecAudit.Describe(x));
                 }
             }

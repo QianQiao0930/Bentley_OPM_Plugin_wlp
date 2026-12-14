@@ -155,6 +155,26 @@ namespace SteelSectionProbe {
             if (string.Join(",",service.calls) != "count,instance,settingsA1B,listA1B,filterA1B,sizeA1B,sizesA1B,sizesINSTR,sizeINSTR,sizeINSTR")
                 throw new Exception(string.Join(",",service.calls));
             proxy.Enabled = true;
+            // Replay the two template fills before pre-G Added in the 23:14 OPM trace.
+            foreach (var source in new[]{"A1B.mdb48","A1B.mdb49","INSTR.mdb48","A1B.mdb","A1B.mdb48x",":56FF00000001:158C450000"}) {
+                bool bolt = source == "A1B.mdb49";
+                bool valid = source == "A1B.mdb48" || bolt;
+                var row = new IECInstance { InstanceId = source, Code = bolt ? "STBBL00178" : "GASGK00272",
+                    Id = bolt ? "BHcGWlPaQEzL9j360MqLrmeP8" : "1Kb2SU0bQD5IdwhwLpebAyKh4" };
+                row.ClassDefinition.Name = bolt ? "STUD_BOLT" : "GASKET";
+                var classes = new List<IECClass>{row.ClassDefinition};
+                if (bolt) classes.Insert(0,new IECClass{Name="BOLT"});
+                service.rows = new ECInstanceList {row};
+                proxy.SelectSpec(classes,h,"INSTR",false,"");
+                for (int pass=1;pass<=2;pass++) {
+                    proxy.FillCurrentPreferences(row,x);
+                    if (JointSpecAudit.Spec(row) != (valid ? "A1B" : "INSTR"))
+                        throw new Exception(source + " template pass " + pass);
+                }
+                proxy.Forget(row);
+                proxy.FillCurrentPreferences(row,x);
+                if (JointSpecAudit.Spec(row) != "INSTR") throw new Exception("stale tracking");
+            }
             for (int i = 0; i < 12; i++) {
                 var row = new IECInstance();
                 if (i == 1) row.ClassDefinition.Name = "STUD_BOLT";
@@ -180,4 +200,4 @@ namespace SteelSectionProbe {
 }
 '@)
 [SteelSectionProbe.ProcessorTest]::Run()
-'7 overloads, 3 bypass paths and 12 preference scenarios passed'
+'7 overloads, 3 bypass paths and 12 preference scenarios and 6 double-fill replays passed'
