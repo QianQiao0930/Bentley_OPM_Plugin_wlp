@@ -33,6 +33,7 @@ VALVE_GROUPS = (
     ("butterfly_valve", "蝶阀", (("BUTTERFLY_VALVE", "ButterflyValve", "ValvePlacementTool", "Valve", False),)),
     ("gate_valve", "闸阀", (("GATE_VALVE", "GateValve", "ValvePlacementTool", "Valve", False),)),
     ("diaphragm_valve", "隔膜阀", (("DIAPHRAGM_VALVE", "DiaphragmValve", "ValvePlacementTool", "Valve", False),)),
+    ("relief_valve", "泄放阀", (("RELIEF_VALVE", "ReliefValve", "NonInlinePlacementTool", "Fitting_Elbow", False),)),
     ("check_valve", "止回阀", (
         ("CHECK_VALVE", "CheckValve", "InlinePlacementTool", "Valve", False),
         ("SWING_CHECK_VALVE", "SwingCheckValve", "InlinePlacementTool", "Valve", True),
@@ -544,12 +545,18 @@ def plan_local_instruments(ctx):
                            "FittingPlacementTool", "Fitting_Closure")
 
 
+def plan_pipe_nipple(ctx):
+    _catalog_field(ctx, "PIPE_NIPPLE", "SSP_CELL_NAME", "短节 CEL 单元名", complete_existing=False)
+    _replace_stock_handler(ctx, "PIPE_NIPPLE", STOCK_LIBRARY + ".Fittings.Round", "NipplePipe",
+                           PLUGIN + ".WorkSetCel", "CelNipplePipeComponent", "InlinePlacementTool", "Fitting_Reducer")
+
+
 def plan_native_valves(ctx, valves):
     for type_name, stock_class, tool, handler, inherited in valves:
         if not inherited:
             _catalog_field(ctx, type_name, VALVE_CELL_NAME, "阀体 CEL 单元名", complete_existing=False)
         _replace_stock_handler(ctx, type_name, STOCK_LIBRARY + ".Valve", stock_class,
-                               PLUGIN + ".LocalValves", "Cel" + stock_class + "Component", tool, handler)
+                               PLUGIN + (".WorkSetCel" if type_name == "RELIEF_VALVE" else ".LocalValves"), "Cel" + stock_class + "Component", tool, handler)
 
 
 # ---------------------------------------------------------------- 轴测图 Schema（KB0098072）
@@ -667,6 +674,9 @@ _SURFACE = Feature(
     "检查三份 Schema 的外贴式仪表类与所选 ISO 样式的仪表位号、Fittings 材料分组。\n"
     "ISO 样式留空时使用当前工作集的 IFC。",
     (OP3D, MOD, ISO), (plan_surface_instrument,))
+_NIPPLE = Feature("pipe_nipple", "增加短节 CEL",
+                  "为 PIPE_NIPPLE 增加 SSP_CELL_NAME 及几何处理器，保留原生短节放置工具。",
+                  (OP3D, MOD), (plan_pipe_nipple,))
 _VALVE_FEATURES = tuple(Feature(
     key, "增加%s CEL" % label,
     "增补 SSP_VALVE_CELL_NAME 规格映射和 %s CEL 几何处理器，保留原生放置工具。" % label,
@@ -674,7 +684,7 @@ _VALVE_FEATURES = tuple(Feature(
     for key, label, valves in VALVE_GROUPS)
 _VALVES = Feature(
     "valve_cel", "增加全部阀门 CEL",
-    "接入球阀、蝶阀、闸阀、隔膜阀和已支持的止回阀。空绑定继续使用原厂外形。",
+    "接入球阀、蝶阀、闸阀、隔膜阀、泄放阀和已支持的止回阀。空绑定继续使用原厂外形。",
     (OP3D, MOD), (partial(plan_native_valves, valves=tuple(valve for _, _, group in VALVE_GROUPS for valve in group)),))
 WORKSET_AUTOLOAD = "workset_autoload"
 _WORKSET_AUTOLOAD = Feature(
@@ -682,16 +692,16 @@ _WORKSET_AUTOLOAD = Feature(
     "选择与工作集同名的 .cfg，配置仅在 OpenPlant Modeler 中从 UsersPlugins 自动加载 SteelSectionProbe.dll。",
     (), ())
 _ALL = Feature(
-    "all", "全部", "依次执行耳轴、正式管夹、轴测图出图和执行机构。轴测图 Schema 修复和仪表、阀门 CEL 单独启用。",
+    "all", "全部", "依次执行耳轴、正式管夹、轴测图出图和执行机构。轴测图 Schema 修复和仪表、阀门和短节 CEL 单独启用。",
     (OP3D, MOD, ISO), (plan_trunnion, plan_pipe_clamp, plan_iso_tag, plan_valve_actuator))
 
 FEATURES = OrderedDict((f.key, f) for f in (
     _TRUNNION, _PIPE_CLAMP, _ISO_TAG, _ISO_SCHEMA, _ACTUATOR, _INSTRUMENTS, _SURFACE, _VALVES,
-    *_VALVE_FEATURES, _ALL, _WORKSET_AUTOLOAD))
+    *_VALVE_FEATURES, _NIPPLE, _ALL, _WORKSET_AUTOLOAD))
 _PLANNER_LABELS = {plan_trunnion: _TRUNNION.label, plan_pipe_clamp: _PIPE_CLAMP.label,
                    plan_iso_tag: _ISO_TAG.label, plan_iso_schema: _ISO_SCHEMA.label,
                    plan_valve_actuator: _ACTUATOR.label}
-for _feature in (_INSTRUMENTS, _SURFACE, _VALVES, *_VALVE_FEATURES):
+for _feature in (_INSTRUMENTS, _SURFACE, _VALVES, _NIPPLE, *_VALVE_FEATURES):
     _PLANNER_LABELS[_feature.planners[0]] = _feature.label
 
 

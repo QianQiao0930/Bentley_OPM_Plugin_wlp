@@ -4,6 +4,8 @@
 
 球阀用 `-Features BallValve` 安装 Schema，在来源规格表按 `EC_CLASS_NAME=BALL_VALVE` 查找记录。首个样件 `VQ641F4-150-DN100-球阀` 的规格位置是 `CINF_F1263AA → INSTR.mdb → VALVFL`，记录 `COMP_LEN=194 mm`，CEL 单元名与规格描述相同。
 
+1.1.5 起「增加全部阀门 CEL」还包括角式泄放阀。短节单独安装。详见[管件阀门外形管理](管件阀门外形管理.md)。
+
 ## 准备测试工作集
 
 1. 在 C# 工程目录运行 `dotnet build -c Release`，部署新版 `SteelSectionProbe.dll`，并确保 OPM 打开 DGN 时会加载它。现有本机部署可用 `Deployment/Install-LocalInstruments.ps1` 同步 DLL。接收模型的工作集也需要对应处理器和 CEL 库来重建几何。

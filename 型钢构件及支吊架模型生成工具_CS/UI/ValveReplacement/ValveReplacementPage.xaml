@@ -22,11 +22,42 @@
             <RowDefinition Height="95"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <local:PrototypeChrome Title="阀门替换" Code="VL" Caption="HOME / 建模 / 原生阀门 · CEL 外形"
+        <local:PrototypeChrome Title="管件阀门外形管理" Code="VL" Caption="HOME / 建模 / 管件与仪表 · CEL 外形"
                                Icon="M2,6 L12,12 L2,18 Z M22,6 L12,12 L22,18 Z M12,12 V4 M8,4 H16"
                                Accent="#1F6FEB" IconBackground="#EAF2FF" IconBorder="#D3E2FF"/>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="16,12,10,12">
             <StackPanel>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="构件与规格绑定" Style="{StaticResource GuideHeading}"/>
+                        <ComboBox x:Name="Parts" Style="{StaticResource ModelCombo}" Margin="0,0,0,10"
+                                  SelectionChanged="PartChanged"/>
+                        <TextBlock x:Name="BindingInfo" Style="{StaticResource GuideLine}" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="OriginInfo" Style="{StaticResource GuideLine}"/>
+                        <TextBlock x:Name="LibraryInfo" Style="{StaticResource GuideLine}"/>
+                        <UniformGrid Columns="2">
+                            <Button x:Name="ReadButton" Content="读取工作集单元" Click="ReadCells" Height="32" Margin="0,0,4,0"/>
+                            <Button x:Name="CopyField" Content="复制字段名" Click="CopyValue" Height="32" Margin="4,0,0,0"/>
+                        </UniformGrid>
+                        <TextBlock x:Name="ReadStatus" Style="{StaticResource GuideLine}" Margin="0,10,0,6"/>
+                        <StackPanel x:Name="CellResults" Visibility="Collapsed">
+                            <ComboBox x:Name="Cells" Style="{StaticResource ModelCombo}" DisplayMemberPath="Name"
+                                      SelectionChanged="CellChanged" IsTextSearchEnabled="True" TextSearch.TextPath="Name"/>
+                            <TextBlock x:Name="CellSource" Style="{StaticResource GuideLine}" Margin="0,6,0,8"/>
+                            <Button Content="复制单元名" Click="CopyValue" Height="32"/>
+                        </StackPanel>
+                        <TextBlock x:Name="CopyStatus" TextWrapping="Wrap" Foreground="#165DAA"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="如何应用外形" Style="{StaticResource GuideHeading}"/>
+                        <TextBlock Text="1. 在 SchemaPatcher 中检查并安装所选类型的处理器。先备份工作集和实际使用的规格库。" Style="{StaticResource GuideLine}"/>
+                        <TextBlock Text="2. 将按实际尺寸制作的三维图形单元放入工作集 Standards\OpenPlant\Modeler\Cell。按上方顺序查库，同名单元优先使用前面的库。" Style="{StaticResource GuideLine}"/>
+                        <TextBlock Text="3. 在规格表对应记录中填写单元名，留空使用原生外形。外贴式仪表请在专用面板选取。本页只读，不写入规格或模型。" Style="{StaticResource GuideLine}"/>
+                        <TextBlock Text="4. 更新同名外形后重启 OPM。用原生工具试放，核对端口位置、连接与轴测图。" Style="{StaticResource GuideLine}" Margin="0"/>
+                    </StackPanel>
+                </Border>
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel>
                         <TextBlock Text="插件加载状态" Style="{StaticResource GuideHeading}"/>
@@ -37,32 +68,6 @@
                             <TextBox x:Name="PathsText" IsReadOnly="True" IsReadOnlyCaretVisible="True" TextWrapping="Wrap"
                                      BorderThickness="0" Background="Transparent" Padding="0" Margin="0,6,0,0"/>
                         </Expander>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel>
-                        <TextBlock Text="已支持的阀型和 CEL 库" Style="{StaticResource GuideHeading}"/>
-                        <TextBlock Text="球阀 · LocalBallValves.cel" Style="{StaticResource GuideLine}"/>
-                        <TextBlock Text="蝶阀 · LocalButterflyValves.cel" Style="{StaticResource GuideLine}"/>
-                        <TextBlock Text="闸阀 · LocalGateValves.cel" Style="{StaticResource GuideLine}"/>
-                        <TextBlock Text="隔膜阀 · LocalDiaphragmValves.cel" Style="{StaticResource GuideLine}"/>
-                        <TextBlock Text="通用、旋启式、球式、角式止回阀 · LocalCheckValves.cel" Style="{StaticResource GuideLine}"/>
-                        <TextBlock Text="优先查阀型专用库，找不到单元时再查 LocalValves.cel。" Style="{StaticResource GuideLine}" Margin="0"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel>
-                        <TextBlock Text="在原生面板中放置阀门" Style="{StaticResource GuideHeading}"/>
-                        <TextBlock Text="在 OpenPlant 原生阀门面板选择阀型和规格，按原流程放置。规格记录已绑定 CEL 时使用 CEL 阀体，未填写绑定时使用原生外形。端口和管线连接沿用原生规格。" Style="{StaticResource GuideLine}" Margin="0"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel>
-                        <TextBlock Text="新增规格外形或替换已有外形" Style="{StaticResource GuideHeading}"/>
-                        <TextBlock Text="1. 首次接入工作集时，在 SchemaPatcher 中检查并应用「增加全部阀门 CEL」，也可按阀型单独接入。" Style="{StaticResource GuideLine}"/>
-                        <TextBlock Text="2. 将厂家模型制作成三维 CEL 单元，按同规格原生阀门对齐中心、端口和面到面尺寸，再放到工作集 Standards\OpenPlant\Modeler\Cell 下对应的库中。" Style="{StaticResource GuideLine}"/>
-                        <TextBlock Text="3. 备份实际使用的规格 MDB，在来源表找到目标阀型、口径和规格记录。法兰阀门通常在 VALVFL 表。向 SSP_VALVE_CELL_NAME 填入准确的单元名。" Style="{StaticResource GuideLine}"/>
-                        <TextBlock Text="4. 替换已绑定的外形可在原库更新同名单元。换用不同单元名时同步更新目标规格记录。完成后重启 OPM 清除 CEL 缓存，再用原生工具试放并检查端口。" Style="{StaticResource GuideLine}" Margin="0"/>
                     </StackPanel>
                 </Border>
             </StackPanel>

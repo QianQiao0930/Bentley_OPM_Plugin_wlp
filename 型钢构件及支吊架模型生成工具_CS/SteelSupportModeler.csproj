@@ -71,6 +71,7 @@
     <Compile Remove="Development\EquipmentLevelUiCheck\**\*.cs" />
     <Compile Remove="Development\PreviewOwnershipCheck\**\*.cs" />
     <Compile Remove="Development\ProbeLocateCheck\**\*.cs" />
+    <Compile Remove="Development\CelCheck\**\*.cs" />
     <Compile Remove="Development\CelLibraryCheck\**\*.cs" />
     <Compile Remove="Development\CelLibraryIoCheck\**\*.cs" />
     <Compile Remove="Development\CelPlacementCheck\**\*.cs" />

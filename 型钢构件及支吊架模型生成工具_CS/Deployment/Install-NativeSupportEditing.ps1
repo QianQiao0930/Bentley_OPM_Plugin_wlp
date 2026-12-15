@@ -3,7 +3,7 @@
 #   - Trunnion  : 自带耳轴三类(SINGLE/DOUBLE_PIPE_TRUNNION、SIMPLE_ELBOW_SUPPORT) 参数化
 #   - PipeClamp : 新增隔离类 SSP_PIPE_CLAMP（继承 SUPPORT_LOCATION）
 #   - ValveActuator : 新增隔离类 SSP_CEL_VALVE_ACTUATOR（继承 GEARBOX_OPERATOR，CEL 快照字段）
-#   - ValveCel : 原生阀门 CEL 接入，须显式选择
+#   - ValveCel : 原生阀门 CEL（含 ReliefValve）；PipeNipple 短节单独启用
 #   - LocalInstruments : 就地仪表 GAUGE CEL 接入，须显式选择
 #   - SurfaceInstrument : 外贴式仪表及所选 ISO 样式，须显式选择
 # 其它 Install-*.ps1 只是本脚本的薄入口（转发 -Features），不要再各自实现一份备份/替换逻辑。
@@ -12,7 +12,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$SchemaDirectory,
-    [ValidateSet('All','Trunnion','PipeClamp','ValveActuator','ValveCel','ButterflyValve','BallValve','GateValve','DiaphragmValve','CheckValve','LocalInstruments','SurfaceInstrument')][string]$Features='All',
+    [ValidateSet('All','Trunnion','PipeClamp','ValveActuator','ValveCel','ButterflyValve','BallValve','GateValve','DiaphragmValve','CheckValve','ReliefValve','PipeNipple','LocalInstruments','SurfaceInstrument')][string]$Features='All',
     [string]$BackupDirectory,
     [string[]]$IsoStylePath,
     [switch]$Apply
@@ -27,6 +27,8 @@ $doSurfaceInstrument=$Features -eq 'SurfaceInstrument'
 if($doSurfaceInstrument -and !$IsoStylePath){throw '外贴式仪表需要 -IsoStylePath 指定要复用仪表位号的 style.xml。'}
 if(!$doSurfaceInstrument -and $IsoStylePath){throw '-IsoStylePath 用于 SurfaceInstrument。'}
 $nativeValves=@(
+    @{Feature='ReliefValve';Class='RELIEF_VALVE';Stock='ReliefValve';Tool='NonInlinePlacementTool';Handler='Fitting_Elbow'},
+    @{Feature='PipeNipple';Class='PIPE_NIPPLE';Stock='NipplePipe';Tool='InlinePlacementTool';Handler='Fitting_Reducer'},
     @{Feature='ButterflyValve';Class='BUTTERFLY_VALVE';Stock='ButterflyValve';Tool='ValvePlacementTool';Handler='Valve'},
     @{Feature='BallValve';Class='BALL_VALVE';Stock='BallValve';Tool='ValvePlacementTool';Handler='Valve'},
     @{Feature='GateValve';Class='GATE_VALVE';Stock='GateValve';Tool='ValvePlacementTool';Handler='Valve'},
@@ -35,7 +37,7 @@ $nativeValves=@(
     @{Feature='CheckValve';Class='SWING_CHECK_VALVE';Stock='SwingCheckValve';Tool='InlinePlacementTool';Handler='Valve';InheritBinding=$true},
     @{Feature='CheckValve';Class='BALL_CHECK_VALVE';Stock='BallCheckValve';Tool='InlinePlacementTool';Handler='Valve';InheritBinding=$true},
     @{Feature='CheckValve';Class='ANGLE_CHECK_VALVE';Stock='AngleCheckValve';Tool='NonInlinePlacementTool';Handler='Fitting_Elbow'}
-) | Where-Object { $Features -eq 'ValveCel' -or $_.Feature -eq $Features }
+) | Where-Object { ($Features -eq 'ValveCel' -and $_.Feature -ne 'PipeNipple') -or $_.Feature -eq $Features }
 $names=@('OpenPlant_3D','OpenPlant_3D_Supplemental_Modeling','OpenPlant_3D_Supplemental_Isometrics_Isoextractor')
 if($nativeValves -or $doLocalInstruments){$names=$names[0..1]}
 $trunnionClasses=@('SINGLE_PIPE_TRUNNION','DOUBLE_PIPE_TRUNNION','SIMPLE_ELBOW_SUPPORT')
@@ -204,21 +206,25 @@ function ApplyNativeValveCel($doc,$root,$ns,$ecns,$schemaName,$valve) {
     $className=$valve.Class
     $cls=$root.SelectSingleNode('ec:ECClass[@typeName="'+$className+'"]',$ns)
     if($null -eq $cls){throw "工作集缺少 ${className}：$schemaName"}
-    $propertyName='SSP_VALVE_CELL_NAME'
+    $isNipple=$className -eq 'PIPE_NIPPLE'
+    $propertyName=if($isNipple){'SSP_CELL_NAME'}else{'SSP_VALVE_CELL_NAME'}
+    $stockSpace=if($isNipple){'Bentley.Building.Mechanical.ComponentLibrary.Fittings.Round'}else{'Bentley.Building.Mechanical.ComponentLibrary.Valve'}
+    $pluginSpace=if($isNipple -or $className -eq 'RELIEF_VALVE'){'SteelSectionProbe.WorkSetCel'}else{'SteelSectionProbe.LocalValves'}
     if($schemaName -eq 'OpenPlant_3D') {
         if($valve.InheritBinding){return $false}
-        $existing=$cls.SelectSingleNode('ec:ECProperty[@propertyName="SSP_VALVE_CELL_NAME"]',$ns)
+        $existing=$cls.SelectSingleNode('ec:ECProperty[@propertyName="'+$propertyName+'"]',$ns)
         if($null -ne $existing) {
             $mapping=$existing.SelectSingleNode('ec:ECCustomAttributes/op:OpenPlant_3D_Catalogue_AttributeProperties/op:PropertyName',$ns)
             if($existing.GetAttribute('typeName') -ne 'string' -or $null -eq $mapping -or $mapping.InnerText -ne $propertyName){
-                throw "$className.SSP_VALVE_CELL_NAME 与现有定义冲突。"
+                throw "${className}.$propertyName 与现有定义冲突。"
             }
             return $false
         }
         $property=$doc.CreateElement('ECProperty',$ecns)
         $property.SetAttribute('propertyName',$propertyName)
         $property.SetAttribute('typeName','string')
-        $property.SetAttribute('displayLabel','阀体 CEL 单元名')
+        $label=if($isNipple){'短节 CEL 单元名'}else{'阀体 CEL 单元名'}
+        $property.SetAttribute('displayLabel',$label)
         $attrs=$doc.CreateElement('ECCustomAttributes',$ecns)
         $opns=$ns.LookupNamespace('op')
         $catalog=$doc.CreateElement('OpenPlant_3D_Catalogue_AttributeProperties',$opns)
@@ -242,14 +248,14 @@ function ApplyNativeValveCel($doc,$root,$ns,$ecns,$schemaName,$valve) {
         throw "$className 的原生放置工具或处理器定义与预期不符。"
     }
     $component='Cel'+$valve.Stock+'Component'
-    if($assembly.InnerText -eq 'SteelSectionProbe' -and $space.InnerText -eq 'SteelSectionProbe.LocalValves' -and
+    if($assembly.InnerText -eq 'SteelSectionProbe' -and $space.InnerText -eq $pluginSpace -and
         $type.InnerText -eq $component){return $false}
     if($assembly.InnerText -ne 'Bentley.Building.Mechanical.ComponentLibrary' -or
-        $space.InnerText -ne 'Bentley.Building.Mechanical.ComponentLibrary.Valve' -or $type.InnerText -ne $valve.Stock){
+        $space.InnerText -ne $stockSpace -or $type.InnerText -ne $valve.Stock){
         throw "$className 已配置其他处理器，停止安装。"
     }
     $assembly.InnerText='SteelSectionProbe'
-    $space.InnerText='SteelSectionProbe.LocalValves'
+    $space.InnerText=$pluginSpace
     $type.InnerText=$component
     return $true
 }

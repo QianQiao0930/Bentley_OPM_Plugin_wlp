@@ -14,7 +14,7 @@ from infrastructure.patcher_gateway import PatchFailed, PatcherGateway  # noqa: 
 from infrastructure.settings_store import SettingsStore  # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "tests", "ui"))
-from capture_evidence import FIXTURES  # noqa: E402
+from schema_fixtures import FIXTURES  # noqa: E402
 from schema_patcher import engine  # noqa: E402
 
 
@@ -81,7 +81,7 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual([f.key for f in gateway.features()],
                          ["trunnion", "pipe_clamp", "iso_tag", "iso_schema", "valve_actuator",
                           "local_instruments", "surface_instrument", "valve_cel", "ball_valve", "butterfly_valve",
-                          "gate_valve", "diaphragm_valve", "check_valve", "all", "workset_autoload"])
+                          "gate_valve", "diaphragm_valve", "relief_valve", "check_valve", "pipe_nipple", "all", "workset_autoload"])
         snap, plan = gateway.check(self.schema, "all")
         self.assertEqual((snap.count(ADDED), snap.count(MODIFIED), len(snap.pending)), (12, 3, 15))
         self.assertTrue(all(e.file_lines > 1000 for e in snap.entries))
@@ -98,6 +98,24 @@ class GatewayTests(unittest.TestCase):
         again, _ = gateway.check(self.schema, "all")
         self.assertTrue(again.nothing_to_do)
         self.assertEqual(again.count(INSTALLED), len(again.entries))
+
+    def test_cel_profiles_are_independent(self):
+        gateway = PatcherGateway()
+        if gateway.running_opm():
+            self.skipTest("OPM 正在运行，跳过写入")
+        for feature in ("local_instruments", "ball_valve", "relief_valve", "pipe_nipple"):
+            snap, plan = gateway.check(self.schema, feature)
+            self.assertTrue(snap.pending, feature)
+            gateway.apply(plan, os.path.join(self.base, feature))
+        for feature in ("local_instruments", "ball_valve", "relief_valve", "pipe_nipple"):
+            snap, _ = gateway.check(self.schema, feature)
+            self.assertTrue(snap.nothing_to_do, feature)
+        xml = os.path.join(self.schema, "OpenPlant_3D_Supplemental_Modeling.01.08.ecschema.xml")
+        with open(xml, encoding="utf-8-sig") as stream:
+            data = stream.read()
+        for name in ("CelInstrumentComponent", "CelBallValveComponent",
+                     "CelReliefValveComponent", "CelNipplePipeComponent"):
+            self.assertIn(">" + name + "<", data)
 
     def test_settings_fallback_and_roundtrip(self):
         legacy = os.path.join(self.base, "legacy.json")
