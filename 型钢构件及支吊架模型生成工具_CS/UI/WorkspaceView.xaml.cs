@@ -100,6 +100,15 @@ namespace SteelSectionProbe
                 return;
             }
 
+            // 清单是独立模态窗口，关闭后保留首页及其筛选条件。
+            if (id == "pipe-numbers")
+            {
+                HomePreferences.RecordUsage(id);
+                PipeNumbers.PipeNumbersWindow.ShowModal();
+                homePage.Refresh();
+                return;
+            }
+
             IWorkspacePage page;
             if (!pages.TryGetValue(id, out page))
             {
@@ -108,7 +117,7 @@ namespace SteelSectionProbe
                 SetStatus("未注册的功能模块：" + id, true);
                 return;
             }
-            // 首页"使用频率"统计的唯一埋点：命令行入口（STEELPROBE PLACE）也走这条路径。
+            // 内嵌页面的使用频率统计：命令行入口（STEELPROBE PLACE）也走这条路径。
             if (id != "activation" && id != "about")
             {
                 HomePreferences.RecordUsage(id);

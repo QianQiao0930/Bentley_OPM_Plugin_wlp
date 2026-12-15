@@ -89,6 +89,14 @@ namespace SteelSectionProbe
         internal static bool IsTrial { get { return false; } }
         internal static string StatusMessage { get { return "测试授权已到期"; } }
     }
+    namespace PipeNumbers
+    {
+        internal static class PipeNumbersWindow
+        {
+            internal static int Opens;
+            internal static void ShowModal() { Opens++; }
+        }
+    }
     internal static class HomePreferences
     { internal static int Saves; internal static void Save() { Saves++; } internal static void RecordUsage(string id) { } }
     internal sealed class HomePage : UserControl

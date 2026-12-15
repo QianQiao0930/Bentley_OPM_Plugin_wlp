@@ -65,6 +65,8 @@ namespace SteelSectionProbe
                     "汇总当前 DGN 支吊架，导出 Excel 或 JSON。", 40, HomeCategories.Stats, "chart"),
                 new FeatureDescriptor("nozzle-tag-refresh", "管嘴位号刷新",
                     "查看选中设备的管嘴编号，按设备当前位号刷新。", 41, HomeCategories.Stats, "inspect"),
+                new FeatureDescriptor("pipe-numbers", "管道号清单",
+                    "汇总活动及参考模型管线号，导入管线表对比、统计与导出。", 42, HomeCategories.Stats, "chart"),
                 new FeatureDescriptor("tank-manhole", "罐壁人孔",
                     "DN450～DN600，吊杆或铰链开盖。", 50, HomeCategories.Modeling, "manhole"),
                 new FeatureDescriptor("solid-nozzle", "实体管口",

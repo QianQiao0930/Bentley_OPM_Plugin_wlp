@@ -48,7 +48,12 @@ namespace SteelSectionProbe
     five.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));stars.ContextMenu.IsOpen=false;Arrange(root,400,880);
     Check(HomePreferences.RecordFor("steel-sections").Stars==5,"原五级评分仍可写入");
     HomePreferences.SetStars("steel-sections",0);page.Refresh();Arrange(root,400,880);
-    var search=(TextBox)page.FindName("SearchBox");search.Text="仪表法兰配件选库";Arrange(root,400,880);Check(model.Items.Count==1,"仪表法兰配件选库入口");search.Text="Q2";Arrange(root,400,880);
+    var search=(TextBox)page.FindName("SearchBox");search.Text="管道号清单";Arrange(root,400,880);
+    var stats=(ItemsControl)page.FindName("StatsList");
+    Check(stats.Items.Count==1,"查询与统计中可搜索管道号清单");
+    Descendants<Button>(stats.ItemContainerGenerator.ContainerFromIndex(0)).First(b=>b.Name=="CardFace").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    page.EnterSelected();Check(requested=="pipe-numbers","管道号清单导航");requested=null;
+    search.Text="仪表法兰配件选库";Arrange(root,400,880);Check(model.Items.Count==1,"仪表法兰配件选库入口");search.Text="Q2";Arrange(root,400,880);
     Check(((ItemsControl)page.FindName("SupportList")).Items.Count==1,"按编号搜索");Save(root,Path.Combine(output,"home-search-400-880.png"),400,880);search.Clear();
     Click(page,"CompactToggle");Arrange(root,400,880);Save(root,Path.Combine(output,"home-compact-400-880.png"),400,880);
     Check(((ToggleButton)page.FindName("CompactToggle")).IsChecked==true,"简约模式状态");
@@ -57,7 +62,7 @@ namespace SteelSectionProbe
     Save(root,Path.Combine(output,"home-support-400-880.png"),400,880);
     Click(page,"StatsTab");Arrange(root,400,880);
     var queryList=(ItemsControl)page.FindName("StatsList");
-    Check(queryList.Items.Count==4,"查询分类包含四个入口");
+    Check(queryList.Items.Count==5,"查询分类包含五个入口");
     search.Text="直线坐标";Arrange(root,400,880);Check(queryList.Items.Count==1,"直线坐标模块可搜索");
     Descendant<Button>(queryList.ItemContainerGenerator.ContainerFromIndex(0)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     requested=null;page.EnterSelected();Check(requested=="line-coordinates","直线坐标导航PageId");

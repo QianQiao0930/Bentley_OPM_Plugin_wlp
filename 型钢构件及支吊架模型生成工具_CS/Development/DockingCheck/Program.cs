@@ -75,10 +75,14 @@ namespace SteelSectionProbe
                 LicenseService.IsActivated = true;
                 var guarded = new WorkspaceView();
                 var open = typeof(WorkspaceView).GetMethod("OpenPage", BindingFlags.NonPublic | BindingFlags.Instance);
+                open.Invoke(guarded, new object[] { "pipe-numbers" });
+                Check(PipeNumbers.PipeNumbersWindow.Opens == 1, "管道号清单打开一次");
                 open.Invoke(guarded, new object[] { "equipment-level" });
                 var equipment = (EquipmentLevelPage)TestPage.All["equipment-level"];
                 Check(equipment.Activated == 1, "设备页面已实际进入");
                 equipment.IsBusy = true;
+                open.Invoke(guarded, new object[] { "pipe-numbers" });
+                Check(PipeNumbers.PipeNumbersWindow.Opens == 1, "设备处理期间禁止打开清单");
                 guarded.ShowHome();
                 Check(equipment.Deactivated == 0, "设备处理期间返回首页被阻止");
                 open.Invoke(guarded, new object[] { "steel-sections" });
