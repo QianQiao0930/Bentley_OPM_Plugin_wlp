@@ -301,6 +301,62 @@ namespace SteelSectionProbe.PipeNumbersCheck
                 AssertEqual(1, result.ReferenceFileCount, "已打开的引用文件计数");
             }));
 
+            cases.Add(new TestCase("T13 逻辑管线：构件数按 Count 汇总、ItemKey 去重、状态备注", delegate
+            {
+                PipeNumberSource root = Source("Plant.dgn", "Default", PipeNumberSourceKind.Active, 0);
+                PipeNumberElement pipeline = Element(0, "L-100");
+                pipeline.ItemKey = "pipeline-instance-1";
+                pipeline.Count = 5;
+                pipeline.StatusNote = "被其他文件引用";
+                root.Elements.Add(pipeline);
+
+                PipeNumberElement duplicate = Element(0, "L-100");
+                duplicate.ItemKey = "pipeline-instance-1";
+                duplicate.Count = 9;
+                root.Elements.Add(duplicate);
+
+                PipeNumberQueryResult result = Collect(root);
+                AssertEqual(1, result.Rows.Count, "一个管线一行");
+                AssertEqual(5, result.Rows[0].ElementCount, "构件数取 Count 而不是条目数");
+                AssertEqual(5, result.ActiveElementCount, "活动构件数按 Count 汇总");
+                AssertEqual(1, result.DuplicateElementCount, "相同 ItemKey 去重");
+                Assert(result.Rows[0].Status.IndexOf("被其他文件引用", StringComparison.Ordinal) >= 0,
+                    "状态应带备注");
+            }));
+
+            cases.Add(new TestCase("T14 引用但位于活动文件的对象不计引用文件", delegate
+            {
+                PipeNumberSource referencedOut = Source("Plant.dgn", "Default",
+                    PipeNumberSourceKind.Referenced, 0);
+                referencedOut.CountReferenceFile = false;
+                PipeNumberElement pipeline = Element(0, "L-200");
+                pipeline.ItemKey = "pipeline-instance-2";
+                pipeline.Count = 0;
+                referencedOut.Elements.Add(pipeline);
+
+                PipeNumberQueryResult result = Collect(referencedOut);
+                AssertEqual(1, result.ReferencedRowCount, "引用行仍计入");
+                AssertEqual(0, result.ReferenceFileCount, "活动文件不冒充引用文件");
+                AssertEqual(0, result.Rows[0].ElementCount, "Count 0 保留为 0");
+                AssertEqual(0, result.ReferencedElementCount, "0 个构件不加计数");
+            }));
+
+            cases.Add(new TestCase("T15 官方管线模式可包含超过 3 层的参考结果", delegate
+            {
+                PipeNumberSource root = Source("Plant.dgn", "Default", PipeNumberSourceKind.Active, 0);
+                PipeNumberSource d4 = Source("Deep.dgn", "Default", PipeNumberSourceKind.Referenced, 4);
+                d4.Elements.Add(Element(1, "D-4"));
+                root.Children.Add(d4);
+
+                PipeNumberQueryResult limited = Collect(root);
+                AssertEqual(0, limited.Rows.Count, "默认 3 层上限仍生效");
+
+                PipeNumberQueryResult all = new PipeNumberCollector().Build(
+                    new List<PipeNumberSource> { root }, int.MaxValue);
+                AssertEqual(1, all.Rows.Count, "官方模式不截断 4 层来源");
+                AssertEqual(4, all.Rows[0].Depth, "保留实际深度");
+            }));
+
             return cases;
         }
 

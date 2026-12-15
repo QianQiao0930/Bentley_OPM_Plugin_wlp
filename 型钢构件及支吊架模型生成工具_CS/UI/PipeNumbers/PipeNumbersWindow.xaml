@@ -86,7 +86,7 @@
             <StackPanel>
                 <TextBlock Text="管道号清单" FontSize="18" FontWeight="SemiBold"
                            Foreground="{StaticResource InkBrush}"/>
-                <TextBlock Text="只读 · 活动模型 + DGN 参考附件（最多 3 层） · 同号跨来源分行"
+                <TextBlock Text="只读 · 官方管线管理器口径（活动模型 + 全部参考） · 同号跨来源分行"
                            FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/>
             </StackPanel>
         </StackPanel>
@@ -100,13 +100,13 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0,0,28,0">
-                    <TextBlock Text="活动模型" Style="{StaticResource FieldLabelStyle}"
+                    <TextBlock Text="活动管线" Style="{StaticResource FieldLabelStyle}"
                                Margin="0,0,0,2"/>
                     <TextBlock x:Name="ActiveText" Text="0 行" FontSize="15"
                                FontWeight="SemiBold" Foreground="{StaticResource InkBrush}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="0,0,28,0">
-                    <TextBlock Text="引用模型" Style="{StaticResource FieldLabelStyle}"
+                    <TextBlock Text="引用管线" Style="{StaticResource FieldLabelStyle}"
                                Margin="0,0,0,2"/>
                     <TextBlock x:Name="ReferencedText" Text="0 行" FontSize="15"
                                FontWeight="SemiBold" Foreground="{StaticResource InkBrush}"/>

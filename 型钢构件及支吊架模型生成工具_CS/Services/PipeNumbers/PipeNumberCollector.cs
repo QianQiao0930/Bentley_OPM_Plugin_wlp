@@ -9,7 +9,7 @@ namespace SteelSectionProbe.PipeNumbers
     /// 把扫描到的来源树聚合成“来源 + 管道号”清单。
     /// <para>
     /// 纯逻辑：不引用任何 Bentley 类型，可直接被 Development/PipeNumbersCheck 离线运行。
-    /// 规则：同号跨来源分行、不合并；元素只在（文件+模型，ElementId）层去重；
+    /// 规则：同号跨来源分行、不合并；元素只在（文件+模型，ElementId/EC 实例 ID）层去重；
     /// 参考附件最多展开 <see cref="MaxReferenceDepth"/> 层；用来源身份做 visited 防环。
     /// </para>
     /// </summary>
@@ -19,6 +19,15 @@ namespace SteelSectionProbe.PipeNumbers
         internal const int MaxReferenceDepth = 3;
 
         internal PipeNumberQueryResult Build(IEnumerable<PipeNumberSource> roots)
+        {
+            return Build(roots, MaxReferenceDepth);
+        }
+
+        /// <summary>
+        /// 按指定参考层数上限构建。官方管线管理器模式传入 <see cref="int.MaxValue"/>，
+        /// 因为它的 EC 连接本身已经按 OPM 的参考范围取回了全部来源。
+        /// </summary>
+        internal PipeNumberQueryResult Build(IEnumerable<PipeNumberSource> roots, int maxReferenceDepth)
         {
             var result = new PipeNumberQueryResult { ReadAt = DateTime.Now };
             if (roots == null) return result;
@@ -31,7 +40,7 @@ namespace SteelSectionProbe.PipeNumbers
             foreach (PipeNumberSource root in roots)
             {
                 if (root == null) continue;
-                Walk(root, visitedSources, visitedFiles, seenElements, rows, result);
+                Walk(root, visitedSources, visitedFiles, seenElements, rows, result, maxReferenceDepth);
             }
 
             foreach (RowAccumulator accumulator in rows.Values)
@@ -47,10 +56,11 @@ namespace SteelSectionProbe.PipeNumbers
 
         private static void Walk(PipeNumberSource source, HashSet<string> visitedSources,
             HashSet<string> visitedFiles, HashSet<string> seenElements,
-            Dictionary<string, RowAccumulator> rows, PipeNumberQueryResult result)
+            Dictionary<string, RowAccumulator> rows, PipeNumberQueryResult result,
+            int maxReferenceDepth)
         {
             if (source == null) return;
-            if (source.Depth > MaxReferenceDepth) return;
+            if (source.Depth > maxReferenceDepth) return;
 
             string identity = !string.IsNullOrEmpty(source.Identity)
                 ? source.Identity
@@ -78,7 +88,7 @@ namespace SteelSectionProbe.PipeNumbers
                 if (source.IsMissing) return;
             }
 
-            if (source.Kind == PipeNumberSourceKind.Referenced)
+            if (source.Kind == PipeNumberSourceKind.Referenced && source.CountReferenceFile)
             {
                 string fileId = !string.IsNullOrEmpty(source.FileIdentity)
                     ? source.FileIdentity
@@ -93,17 +103,21 @@ namespace SteelSectionProbe.PipeNumbers
                 {
                     if (element == null) continue;
 
-                    string elementKey = PipeNumberIdentity.ForElement(identity, element.ElementId);
+                    string itemKey = !string.IsNullOrEmpty(element.ItemKey)
+                        ? element.ItemKey
+                        : element.ElementId.ToString(CultureInfo.InvariantCulture);
+                    string elementKey = identity + "\u0001" + itemKey;
                     if (!seenElements.Add(elementKey))
                     {
                         result.DuplicateElementCount++;
                         continue;
                     }
 
+                    int weight = element.Count >= 0 ? element.Count : 1;
                     if (source.Kind == PipeNumberSourceKind.Active)
-                        result.ActiveElementCount++;
+                        result.ActiveElementCount += weight;
                     else
-                        result.ReferencedElementCount++;
+                        result.ReferencedElementCount += weight;
 
                     string number = (element.Number ?? "").Trim();
                     bool unnumbered = number.Length == 0;
@@ -139,7 +153,7 @@ namespace SteelSectionProbe.PipeNumbers
             if (source.Children != null)
             {
                 foreach (PipeNumberSource child in source.Children)
-                    Walk(child, visitedSources, visitedFiles, seenElements, rows, result);
+                    Walk(child, visitedSources, visitedFiles, seenElements, rows, result, maxReferenceDepth);
             }
         }
 
@@ -184,14 +198,17 @@ namespace SteelSectionProbe.PipeNumbers
             internal bool AnyReadOnly;
             internal bool AnyLocked;
             internal readonly HashSet<string> Warnings = new HashSet<string>(StringComparer.Ordinal);
+            internal readonly HashSet<string> Notes = new HashSet<string>(StringComparer.Ordinal);
 
             internal void Add(PipeNumberElement element)
             {
-                ElementCount++;
+                ElementCount += element.Count >= 0 ? element.Count : 1;
                 if (element.IsReadOnly) AnyReadOnly = true;
                 if (element.IsLocked) AnyLocked = true;
                 string warning = (element.ReadWarning ?? "").Trim();
                 if (warning.Length > 0) Warnings.Add(warning);
+                string note = (element.StatusNote ?? "").Trim();
+                if (note.Length > 0) Notes.Add(note);
             }
 
             internal PipeNumberRow ToRow()
@@ -217,6 +234,8 @@ namespace SteelSectionProbe.PipeNumbers
                 if (IsUnnumbered) parts.Add(PipeNumberText.MissingNumber);
                 if (AnyReadOnly) parts.Add(PipeNumberText.ReadOnly);
                 if (AnyLocked) parts.Add(PipeNumberText.Locked);
+                if (Notes.Count > 0)
+                    parts.AddRange(Notes.OrderBy(note => note, StringComparer.Ordinal));
                 if (Warnings.Count > 0)
                 {
                     var ordered = Warnings.OrderBy(warning => warning, StringComparer.Ordinal).ToList();

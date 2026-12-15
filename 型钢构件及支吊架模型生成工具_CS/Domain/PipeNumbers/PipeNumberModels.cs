@@ -28,10 +28,15 @@ namespace SteelSectionProbe.PipeNumbers
     internal sealed class PipeNumberElement
     {
         internal ulong ElementId { get; set; }
+        /// <summary>EC 实例 ID；官方管线对象用它做唯一键，ElementId 对这类对象不适用。</summary>
+        internal string ItemKey { get; set; }
         internal string Number { get; set; }
         internal string ClassName { get; set; }
         internal string InstanceId { get; set; }
+        /// <summary>该行计入的构件数量。普通管道元件为 1；逻辑管线为其关系的构件数。</summary>
+        internal int Count { get; set; } = 1;
         internal string ReadWarning { get; set; }
+        internal string StatusNote { get; set; }
         internal bool IsReadOnly { get; set; }
         internal bool IsLocked { get; set; }
     }
@@ -53,6 +58,8 @@ namespace SteelSectionProbe.PipeNumbers
         internal int Depth { get; set; }
         internal string Issue { get; set; }
         internal bool IsMissing { get; set; }
+        /// <summary>是否把该来源的文件计入“引用文件”统计（被引用但位于活动文件的对象不计）。</summary>
+        internal bool CountReferenceFile { get; set; } = true;
         internal List<PipeNumberElement> Elements { get; private set; }
         internal List<PipeNumberSource> Children { get; private set; }
 
