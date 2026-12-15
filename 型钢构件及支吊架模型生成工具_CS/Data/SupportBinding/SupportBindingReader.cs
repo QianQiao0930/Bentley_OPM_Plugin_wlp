@@ -63,9 +63,19 @@ namespace SteelSectionProbe
                     if ((ulong)nativeElement.ElementId != located.ElementId)
                         throw new InvalidOperationException("原生记录与实际元素不一致，不能编辑复制的旧身份记录。");
                 NativeSupportData.RequireProperty(instance, "ALIAS");
-                string marker = Text(instance, "DEVICE_TYPE_CODE");
-                if (marker != NativePipeSupportDefinition.DeviceTypeCode && marker != NativePipeSupportDefinition.TrunnionDeviceTypeCode)
-                    throw new InvalidOperationException("所选对象没有本插件的原生支架标记。");
+                if (stock)
+                {
+                    if (record.RecipeVersion != 1 || string.IsNullOrWhiteSpace(record.RecipeJson) ||
+                        !string.Equals(Text(instance, "SSP_RECIPE"), record.RecipeJson, StringComparison.Ordinal) ||
+                        NativePipeSupportDefinition.StockTrunnionClass(record.Code) != record.NativeClass)
+                        throw new InvalidOperationException("耳轴的插件配方与原生身份记录不一致。");
+                }
+                else
+                {
+                    string marker = Text(instance, "DEVICE_TYPE_CODE");
+                    if (marker != NativePipeSupportDefinition.DeviceTypeCode && marker != NativePipeSupportDefinition.TrunnionDeviceTypeCode)
+                        throw new InvalidOperationException("所选对象没有本插件的原生支架标记。");
+                }
                 SupportBindingComposer.ValidateTag(record.IsoTag);
                 var assemblies = ReadAssemblies(element);
                 if (assemblies.Count != 1 || assemblies[0].Tag != record.IsoTag)

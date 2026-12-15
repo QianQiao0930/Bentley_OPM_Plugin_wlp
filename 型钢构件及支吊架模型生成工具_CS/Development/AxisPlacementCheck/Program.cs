@@ -53,6 +53,29 @@ namespace SteelSectionProbe
             Reject(()=>AxisPlacementCalculator.Shift(click,start,end,double.PositiveInfinity,true),"infinite input");
             Reject(()=>AxisPlacementCalculator.Shift(click,start,end,double.NaN,true),"NaN input");
             Reject(()=>AxisPlacementCalculator.Offset(click,new[]{double.NaN,0,0},start,end),"invalid event coordinate");
+            var sampleStart = new[] { 0.0, 0, 0 };
+            var sampleEnd = new[] { 10000.0, 0, 0 };
+            var first = new[] { 500.0, 0, 0 };
+            var stations = AxisPlacementCalculator.EquallySpacedPoints(first, sampleStart, sampleEnd, true, 2000, 0);
+            Near(stations.Length, 5, "first included with no forced last point");
+            for (int i = 0; i < stations.Length; i++) Near(stations[i][0], 500 + 2000*i, "fixed interval");
+            stations = AxisPlacementCalculator.EquallySpacedPoints(first, sampleStart, sampleEnd, true, 2000, 1500);
+            Near(stations[4][0], 8500, "exact clearance boundary included");
+            stations = AxisPlacementCalculator.EquallySpacedPoints(first, sampleStart, sampleEnd, true, 2000, 1501);
+            Near(stations.Length, 4, "last point excluded inside clearance");
+            stations = AxisPlacementCalculator.EquallySpacedPoints(new[] { 8000.0, 0, 0 }, sampleStart, sampleEnd, false, 2000, 0);
+            Near(stations[4][0], 0, "direction toward start includes exact endpoint");
+            stations = AxisPlacementCalculator.EquallySpacedPoints(new[] { 0.0, 0, 800 }, new[] { 0.0, 0, 1000 },
+                sampleStart, true, 300, 50);
+            Near(stations[2][2], 200, "reversed vertical endpoints place downward");
+            Near(AxisPlacementCalculator.EquallySpacedPoints(first, sampleStart, sampleEnd, false, 2000, 0).Length,
+                1, "short remaining run keeps first");
+            Near(AxisPlacementCalculator.EquallySpacedPoints(sampleStart, sampleStart, sampleEnd, true, 101, 0).Length,
+                100, "maximum batch accepted");
+            Reject(() => AxisPlacementCalculator.EquallySpacedPoints(sampleStart, sampleStart, sampleEnd, true, 100, 0), "batch over limit rejected");
+            Reject(() => AxisPlacementCalculator.EquallySpacedPoints(first, sampleStart, sampleEnd, false, 2000, 501), "first inside clearance rejected");
+            foreach (double invalid in new[] { 0, -5, double.NaN, double.PositiveInfinity })
+                Reject(() => AxisPlacementCalculator.EquallySpacedPoints(first, sampleStart, sampleEnd, true, invalid, 0), "invalid spacing rejected");
             Console.WriteLine("AxisPlacementCheck: "+count+" checks passed.");
         }
     }

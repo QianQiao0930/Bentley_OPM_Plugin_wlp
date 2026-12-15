@@ -812,6 +812,8 @@ bin/Release/net48_full/SteelSectionProbe.dll
 
 ## 24. 放置管夹（A1 / A2 / A22 / A24 / E1 / K1 / T4 / L2 合并入口）
 
+管夹页「沿直管等距布置」以当前首件中心为零、向所选管端按毫米间距排布，末端预留按安装中心计算。批量限定活动模型原生直管，最多 100 件。首件显示实体，后续落点走独立暂态标记容器，随本页预览释放。确认前重读父管身份、轴线、外径和保温；每件独立生成 SSP_PIPE_CLAMP 配方、父管关系、统计和 ISO 位置，共用 NativePipeSupportWriter 的一个撤销事务及批次缓存回收。T4/L2 带管道或保温参考体时拒绝批量。
+
 首页只有 `pipe-clamp` 一个入口（`UI/PipeClamp/PipeClampPage.xaml`），页面顶部下拉切换八种管夹，参数区按类型切换可见性。**不要为管夹类功能再新增首页入口** —— 新管夹作为下拉里的一个 `PipeClampKind` 加进来即可（同步 `PipeClampCatalog`、`PipeClampLastChoice` 的记忆字段、`Development/PipeClampCheck` 的断言与 README 的类型表）。
 
 八种管夹共用 `Tools/PipeClamp/PipeClampLocateTool.cs`（点选管道 / 直线 / 多段线，只上报元素 ID 与点击点）与 `PipeClampPreviewSession.cs`（预览生命周期 + 按种类分派清单写入）。A1 在定位后使用 `A1ClampOrientationTool` 显示随光标旋转的临时模型，第二次左键锁定开口方向。`Data/PipeClamp/PipeClampReader.cs` 复用 `E1GuideReader` 的轴线与管道判定，再补公称直径、外径与保温厚度（EC 属性 `INSULATION_THICKNESS`；值落在 (0,1) 时按米计、乘 1000 转毫米）。

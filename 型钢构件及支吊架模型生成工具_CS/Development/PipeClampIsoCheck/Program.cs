@@ -49,10 +49,55 @@ namespace SteelSectionProbe
             Check(a.Length==b.Length,"实体采样数量保持");
             for(int i=0;i<a.Length;i++)Check(Math.Abs(a[i].X-b[i].X)<1e-5&&Math.Abs(a[i].Y-b[i].Y)<1e-5&&Math.Abs(a[i].Z-b[i].Z)<1e-5,"局部化再放置保持原预览外形");
         }
+        private static void BatchPlacement()
+        {
+            foreach (var kind in new[] { PipeClampKind.A1UBolt, PipeClampKind.E1Guide })
+            {
+                var session = Preview(kind);
+                Check(session.PreviewBatch(true, 400, 100) == 4, "首件及三个等距落点");
+                Check(World.Elements.Count == 1 && World.Displays.Count == 2, "批量预览仅有首件和标记暂态");
+                session.Confirm();
+                Check(World.Elements.Count == 5 && World.Displays.Count == 0, "整批确认后有四件且清理暂态");
+                var supports = World.Elements.Values.Where(e => e.ElementId != 1)
+                    .OrderBy(e => e.Instance.Transform.Translation.X).ToArray();
+                Check(supports.Select(e => e.Instance["NAME"].StringValue).Distinct().Count() == 4, "每件有独立原生编号");
+                for (int i = 0; i < supports.Length; i++)
+                {
+                    var support = supports[i];
+                    var recipe = NativePipeSupportRecipeCodec.Decode(support.Instance["SSP_RECIPE"].StringValue);
+                    var record = new JavaScriptSerializer().Deserialize<NativePipeSupportRecord>(support.Metadata["Payload"].StringValue);
+                    double x = World.Pipe.StartX + 600 + 400*i;
+                    Check(recipe.CenterMm[0] == x && record.Xmm == x, "各件位置和 ISO 定位独立");
+                    Check(record.PipeInstanceId == World.Source.InstanceId && !string.IsNullOrEmpty(support.MaterialTag), "各件持久化关联和材料");
+                    if (kind == PipeClampKind.E1Guide)
+                        Check(recipe.E1.CenterXmm == x, "E1 绝对几何中心随落点更新");
+                }
+                TransactionManager.CancelToPosition(1, false);
+                Check(World.Elements.Count == 1 && World.Displays.Count == 0, "一次事务撤销整批且不恢复预览");
+            }
+
+            var failed = Preview(PipeClampKind.A1UBolt);
+            failed.PreviewBatch(true, 400, 100);
+            World.FailCreateAt = 2;
+            BMECApi.Instance.DeferCommits = true;
+            Reject(failed.Confirm, "第二件写入失败");
+            Check(World.Elements.Count == 1 && BMECApi.Instance.ObjectCache.Count == 0, "失败回滚首件及缓存");
+            Check(World.Displays.Count == 2 && failed.HasPreview && BMECApi.Instance.DeferCommits,
+                "回滚保留首件与落点预览并恢复宿主开关");
+            World.Pipe.EndX += 20;
+            Reject(failed.Confirm, "管轴改变时拒绝写入旧批次");
+            failed.Cancel();
+            Check(World.Elements.Count == 1 && World.Displays.Count == 0, "取消清理所有批量预览");
+            var ordinary = Preview(PipeClampKind.A1UBolt, false);
+            Reject(() => ordinary.PreviewBatch(true, 400, 100), "批量模式拒绝普通辅助线");
+            ordinary.Cancel();
+        }
+
         private static int Main()
         {
             try
             {
+                BatchPlacement();
                 var label=NativePipeSupportDefinition.Create("E1",100,"E1-B-107","B-∠50×50×5");
                 Check(label.Label=="E1-B-107"&&label.Description=="E1-DN100-B-L50x50x5 PIPE GUIDE","显示编号与详细BOM描述分开");
                 Check(NativePipeSupportDefinition.Create("A2",100,"DN100","").Label=="DN100","无连字符的现有AssemblyTag原样保留");

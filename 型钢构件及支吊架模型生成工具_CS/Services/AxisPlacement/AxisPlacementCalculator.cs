@@ -44,6 +44,38 @@ namespace SteelSectionProbe
             return new[] { origin[0] + offset * u[0], origin[1] + offset * u[1], origin[2] + offset * u[2] };
         }
 
+        internal const int MaximumPlacementCount = 100;
+
+        /// <summary>从首件向指定管端按固定间距排布，坐标及距离均以毫米计。</summary>
+        internal static double[][] EquallySpacedPoints(double[] first, double[] start, double[] end,
+            bool towardEnd, double spacing, double endClearance)
+        {
+            const double tolerance = 1e-6;
+            if (!Finite(spacing) || spacing <= tolerance)
+                throw new InvalidOperationException("布置间距必须大于零。");
+            if (!Finite(endClearance) || endClearance < 0)
+                throw new InvalidOperationException("末端预留必须为非负数。");
+            var target = towardEnd ? end : start;
+            var u = Unit(start, end);
+            Shift(first, start, end, 0, true);
+            double distance = Offset(first, target, start, end);
+            double available = Math.Abs(distance) - endClearance;
+            if (available < -tolerance)
+                throw new InvalidOperationException("首件已进入所选管端的预留范围。");
+            double count = 1 + Math.Floor((Math.Max(0, available) + tolerance) / spacing);
+            if (count > MaximumPlacementCount)
+                throw new InvalidOperationException("一次最多布置 " + MaximumPlacementCount + " 件，请增大间距或调整首件位置。");
+
+            var points = new double[(int)count][];
+            double direction = Math.Sign(distance);
+            for (int i = 0; i < points.Length; i++)
+            {
+                double delta = direction * Math.Min(i * spacing, Math.Max(0, available));
+                points[i] = new[] { first[0] + delta * u[0], first[1] + delta * u[1], first[2] + delta * u[2] };
+            }
+            return points;
+        }
+
         private static bool Finite(double v)
         {
             return !double.IsNaN(v) && !double.IsInfinity(v);

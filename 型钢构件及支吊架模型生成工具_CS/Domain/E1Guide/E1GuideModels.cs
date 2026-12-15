@@ -16,5 +16,14 @@ namespace SteelSectionProbe
         internal string Material, Number, PipeNumber;
         internal ulong SourceId;
         internal bool IsAuxiliaryLine;
+
+        internal E1GuidePlan At(double[] pointMm)
+        {
+            var copy = (E1GuidePlan)MemberwiseClone();
+            copy.CenterXmm = pointMm[0];
+            copy.CenterYmm = pointMm[1];
+            copy.CenterZmm = pointMm[2];
+            return copy;
+        }
     }
 }

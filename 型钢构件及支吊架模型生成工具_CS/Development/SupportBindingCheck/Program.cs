@@ -21,22 +21,27 @@ namespace SteelSectionProbe
         private static void Reject(Action action,string label)
         {try{action();}catch(InvalidOperationException){checks++;return;}catch(ArgumentException){checks++;return;}throw new Exception("应拒绝："+label);}
         private static LocatedElement Located(ulong id){return new LocatedElement{ModelRef=FakeState.Model,ElementId=id};}
-        private static Element Fixture(string className="SSP_PIPE_CLAMP")
+        private static Element Fixture(string className="SSP_PIPE_CLAMP", string elbowCode="F2")
         {
             FakeState.Reset();
             ItemTypeLibrary.Create("PipeSupportComponents",FakeState.File,false);
             var root=new Element{ElementId=100};FakeState.Elements.Add(100,root);
             var pipe=new Element{ElementId=10};FakeState.Elements.Add(10,pipe);
-            var parent=FakeState.Item(pipe,"OpenPlant_3D","PIPE","pipe-1");
+            bool elbow=NativePipeSupportDefinition.IsStockElbowTrunnionClass(className);
+            bool stock=NativePipeSupportDefinition.IsStockTrunnionClass(className);
+            var parent=FakeState.Item(pipe,"OpenPlant_3D",elbow?"ELBOW":"PIPE","pipe-1");
             parent["NOMINAL_DIAMETER"].StringValue="100";parent["LINENUMBER"].StringValue="P-100";
-            string tag=className=="SSP_PIPE_CLAMP"?"A1-DN100-C1":"F6-A-DN100-250";
+            string code=elbow?elbowCode:className=="DOUBLE_PIPE_TRUNNION"?"F7":className=="SSP_PIPE_CLAMP"?"A1":"F6";
+            string tag=code=="A1"?"A1-DN100-C1":code+"-A-DN100-250";
             var native=FakeState.Item(root,"OpenPlant_3D",className,"support-1");
-            native["ALIAS"].StringValue=tag;native["DEVICE_TYPE_CODE"].StringValue=className=="SSP_PIPE_CLAMP"?"SSPPC":"SSPTR";
+            native["ALIAS"].StringValue=tag;
+            if(!stock)native["DEVICE_TYPE_CODE"].StringValue=className=="SSP_PIPE_CLAMP"?"SSPPC":"SSPTR";
             native["SSP_RECIPE"].StringValue="opaque-original-recipe";
             native["SUPPORT_POINT_X"].StringValue="1234.5";native["NAME"].StringValue="unique-native-name";
             native["PARENT_ID"].StringValue="pipe-1";
             native["DESCRIPTION"].StringValue="ORIGINAL-BOM";
-            var record=new NativePipeSupportRecord{Code=className=="SSP_PIPE_CLAMP"?"A1":"F6",NativeClass=className,
+            var record=new NativePipeSupportRecord{Code=code,NativeClass=className,
+                RecipeVersion=stock?1:0,RecipeJson=stock?native["SSP_RECIPE"].StringValue:null,
                 SupportInstanceId="support-1",PipeInstanceId="pipe-1",IsoTag=tag,Dn=100};
             FakeState.Item(root,"SteelSectionProbeNativeSupports","PlacedPipeSupport")["Payload"].StringValue=new JavaScriptSerializer().Serialize(record);
             Assembly(root,"PipeSupportAssembly_A1",tag);
@@ -60,6 +65,16 @@ namespace SteelSectionProbe
         }
         private static void DataChecks()
         {
+            foreach(string code in new[]{"F2","F2-HE","F4","F5"})
+            {
+                Fixture("SIMPLE_ELBOW_SUPPORT",code);
+                var elbow=SupportBindingReader.ReadTarget(Located(100));
+                Check(SupportBindingEditor.Apply(elbow,Draft(elbow,200)).Binding.Members.Count==1,
+                    "弯头耳轴可凭配方绑定，无需旧标记 "+code);
+            }
+            Fixture("SIMPLE_ELBOW_SUPPORT");
+            FakeState.Instance("support-1")["SSP_RECIPE"].StringValue="unmatched-recipe";
+            Reject(()=>SupportBindingReader.ReadTarget(Located(100)),"拒绝配方与身份记录不一致的耳轴");
             foreach(string className in new[]{"SSP_PIPE_CLAMP","SINGLE_PIPE_TRUNNION","DOUBLE_PIPE_TRUNNION","SIMPLE_ELBOW_SUPPORT","SSP_TRUNNION","SUPPORT_LOCATION"})
             foreach(bool deferred in new[]{false,true})
             {

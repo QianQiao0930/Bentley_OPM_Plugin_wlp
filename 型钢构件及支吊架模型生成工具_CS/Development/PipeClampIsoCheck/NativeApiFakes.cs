@@ -19,13 +19,14 @@ namespace SteelSectionProbe
         internal static BMECObject Created;
         internal static string Fault;
         internal static bool FailRollback;
+        internal static int FailCreateAt, CreateAttempts;
         internal static ulong Next;
         internal static double SupportPointMmPerUnit;
         internal static HashSet<Bentley.Interop.MicroStationDGN.TransientElementContainer> Displays;
         internal static void Reset()
         {
             Elements = new Dictionary<ulong, Element>(); Instances = new Dictionary<string, IECInstance>();
-            Next = 10; Fault = ""; FailRollback = false; Created = null; LicenseService.IsActivated = true;
+            Next = 10; Fault = ""; FailRollback = false; FailCreateAt = CreateAttempts = 0; Created = null; LicenseService.IsActivated = true;
             ItemTypeLibrary.Last = null;
             Bentley.MstnPlatformNET.Session.Instance.Model = new DgnModel();
             TransactionManager.IsActive = true; TransactionManager.IsUndoInProgress = false;
@@ -74,6 +75,11 @@ namespace SteelSectionProbe
 }
 namespace Bentley.GeometryNET
 {
+    internal struct DSegment3d
+    {
+        internal DPoint3d Start, End;
+        public DSegment3d(DPoint3d start, DPoint3d end) { Start = start; End = end; }
+    }
     internal struct DPoint3d { public double X, Y, Z; public DPoint3d(double x, double y, double z) { X = x; Y = y; Z = z; } public static DPoint3d Zero { get { return new DPoint3d(); } } }
     internal struct DVector3d { public double X, Y, Z; public DVector3d(double x, double y, double z) { X = x; Y = y; Z = z; } }
     internal struct DMatrix3d { public DVector3d X, Y, Z; public DVector3d ColumnX { get { return X; } } public static DMatrix3d Identity { get { return FromColumns(new DVector3d(1, 0, 0), new DVector3d(0, 1, 0), new DVector3d(0, 0, 1)); } } public static DMatrix3d FromColumns(DVector3d x, DVector3d y, DVector3d z) { return new DMatrix3d { X = x, Y = y, Z = z }; } }
@@ -201,6 +207,11 @@ namespace Bentley.DgnPlatformNET.Elements
         public int ApplyTransform(TransformInfo transform){if(SteelSectionProbe.World.Fault=="Transform")return 1;Geometry=Geometry.Select(transform.Transform.Apply).ToArray();return 0;}
         public void Dispose() { }
     }
+    internal sealed class LineElement : Element
+    {
+        public LineElement(DgnModel model, Element template, DSegment3d line)
+        { Model = model; Geometry = new[] { line.Start, line.End }; }
+    }
     internal sealed class CellHeaderElement : Element { public CellHeaderElement(DgnModel model, string name, DPoint3d origin, DMatrix3d orientation, IList<Element> elements) { Model = model;CellName=name;Geometry=elements.SelectMany(e=>e.Geometry).ToArray(); } }
 }
 namespace Bentley.MstnPlatformNET
@@ -235,7 +246,8 @@ namespace Bentley.OpenPlant.Modeler.Api
         public int Create()
         {
             SteelSectionProbe.World.Created = this;
-            if (SteelSectionProbe.World.Fault == "Create") return 1;
+            if (SteelSectionProbe.World.Fault == "Create" ||
+                ++SteelSectionProbe.World.CreateAttempts == SteelSectionProbe.World.FailCreateAt) return 1;
             if (BMECApi.Instance.IsPersistentId(Instance.InstanceId)) return 0;
 #if PIPE_CLAMP_NATIVE_CHECK
             if (nativeComponent != null)
@@ -307,10 +319,18 @@ namespace Bentley.OpenPlant.Modeler.Api
     }
     internal sealed class BMECObjectCache
     {
-        private BMECObject value;
-        public int Add(BMECObject support) { if (SteelSectionProbe.World.Fault == "Cache") return -1; value = support; return 1; }
-        public void Remove(int key) { value = null; }
-        public BMECObject FindByInstanceId(string id) { return value != null && value.Instance.InstanceId == id ? value : null; }
+        private readonly Dictionary<int, BMECObject> values = new Dictionary<int, BMECObject>();
+        private int nextKey;
+        internal int Count { get { return values.Count; } }
+        public int Add(BMECObject support)
+        {
+            if (SteelSectionProbe.World.Fault == "Cache") return -1;
+            values[++nextKey] = support;
+            return nextKey;
+        }
+        public void Remove(int key) { values.Remove(key); }
+        public BMECObject FindByInstanceId(string id)
+        { return values.Values.SingleOrDefault(value => value.Instance.InstanceId == id); }
     }
     internal sealed class BMECApi
     {

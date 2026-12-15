@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using Bentley.GeometryNET;
+using Bentley.MstnPlatformNET;
 using Bentley.DgnPlatformNET;
 using Bentley.DgnPlatformNET.Elements;
 using Com = Bentley.Interop.MicroStationDGN;
@@ -38,6 +41,31 @@ namespace SteelSectionProbe
                 if(rollback!=StatusInt.Success)throw new InvalidOperationException("管夹预览失败且回滚未完成，请检查临时元素ID="+(ulong)cell.ElementId,error);
                 if(displayError!=null)throw new AggregateException("管夹暂态预览清理失败，关闭或取消时将重试。",error,displayError);
                 throw;
+            }
+        }
+
+        internal static PipeClampTransientPreview CreateBatchMarkers(double[][] pointsMm, double scale, double radiusMm)
+        {
+            if (pointsMm.Length <= 1) return null;
+            var model = Session.Instance.GetActiveDgnModel();
+            var lines = new List<Element>();
+            double r = radiusMm * scale;
+            try
+            {
+                for (int i = 1; i < pointsMm.Length; i++)
+                {
+                    double x = pointsMm[i][0] * scale, y = pointsMm[i][1] * scale, z = pointsMm[i][2] * scale;
+                    lines.Add(new LineElement(model, null, new DSegment3d(new DPoint3d(x-r,y,z), new DPoint3d(x+r,y,z))));
+                    lines.Add(new LineElement(model, null, new DSegment3d(new DPoint3d(x,y-r,z), new DPoint3d(x,y+r,z))));
+                    lines.Add(new LineElement(model, null, new DSegment3d(new DPoint3d(x,y,z-r), new DPoint3d(x,y,z+r))));
+                }
+                using (var cell = new CellHeaderElement(model, "PIPE_CLAMP_BATCH_PREVIEW",
+                    DPoint3d.Zero, DMatrix3d.Identity, lines))
+                    return Create(cell);
+            }
+            finally
+            {
+                foreach (var line in lines) line.Dispose();
             }
         }
 

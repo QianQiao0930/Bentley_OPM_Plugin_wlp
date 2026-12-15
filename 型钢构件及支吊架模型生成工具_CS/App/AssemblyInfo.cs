@@ -4,6 +4,6 @@
 // 因此版本只能在这里声明（改这里即可，不要再往 csproj 里加 <Version>，那样不会生效）。
 //
 // 改本文件三个特性；首页与作者页通过 ProductInfo 自动读取，无须修改 XAML。
-[assembly: AssemblyVersion("1.1.2.0")]
-[assembly: AssemblyFileVersion("1.1.2.0")]
-[assembly: AssemblyInformationalVersion("1.1.2")]
+[assembly: AssemblyVersion("1.1.3.0")]
+[assembly: AssemblyFileVersion("1.1.3.0")]
+[assembly: AssemblyInformationalVersion("1.1.3")]

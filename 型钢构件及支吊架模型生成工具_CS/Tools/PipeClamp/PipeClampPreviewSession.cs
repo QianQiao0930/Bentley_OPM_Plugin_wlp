@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -18,6 +18,9 @@ namespace SteelSectionProbe
     {
         private Element preview;
         private PipeClampTransientPreview display;
+        private PipeClampTransientPreview batchDisplay;
+        private double[][] batchPoints;
+        private double batchMarkerRadiusMm;
         private readonly List<PipeClampTransientPreview> pendingDisplays=new List<PipeClampTransientPreview>();
         private DPoint3d center;
         private DVector3d axis;
@@ -33,7 +36,7 @@ namespace SteelSectionProbe
             sourceBinding=source==null?null:new PipeClampSelection {
                 ElementId=source.ElementId,IsPipe=source.IsPipe,IsFromReference=source.IsFromReference,
                 NativePipeInstanceId=source.NativePipeInstanceId,NativeModelToken=source.NativeModelToken,SourceUorPerMm=source.SourceUorPerMm,
-                StartX=source.StartX,StartY=source.StartY,StartZ=source.StartZ,EndX=source.EndX,EndY=source.EndY,EndZ=source.EndZ,
+                AxisNote=source.AxisNote,StartX=source.StartX,StartY=source.StartY,StartZ=source.StartZ,EndX=source.EndX,EndY=source.EndY,EndZ=source.EndZ,
                 NominalMm=source.NominalMm,OutsideMm=source.OutsideMm,InsulationMm=source.InsulationMm };
         }
 
@@ -142,6 +145,7 @@ namespace SteelSectionProbe
                 throw;
             }
             preview?.Dispose();
+            batchPoints=null;
             preview=replacement;
             display=replacementDisplay;
             kind=newKind;
@@ -172,6 +176,34 @@ namespace SteelSectionProbe
             return new CellHeaderElement(Session.Instance.GetActiveDgnModel(),name,DPoint3d.Zero,DMatrix3d.Identity,parts);
         }
 
+        internal int PreviewBatch(bool towardEnd, double spacingMm, double endClearanceMm)
+        {
+            if (preview == null || !NativePipeSupportSource.Eligible(sourceBinding)
+                || string.IsNullOrEmpty(sourceBinding.NativePipeInstanceId))
+                throw new InvalidOperationException("等距布置需要点取活动模型中的原生直管。");
+            if ((sourceBinding.AxisNote ?? "").Contains("最长边近似"))
+                throw new InvalidOperationException("无法读取准确管轴，不能沿近似轴线等距布置。");
+            if ((kind == PipeClampKind.T4Insulated || kind == PipeClampKind.L2ColdShoe)
+                && (t4BuildPipe || t4BuildInsulation))
+                throw new InvalidOperationException("等距布置前请取消创建管道本体和保温／保冷层，仅布置管托。");
+
+            double scale = sourceBinding.SourceUorPerMm;
+            var first = new[] { center.X / scale, center.Y / scale, center.Z / scale };
+            var start = new[] { sourceBinding.StartX, sourceBinding.StartY, sourceBinding.StartZ };
+            var end = new[] { sourceBinding.EndX, sourceBinding.EndY, sourceBinding.EndZ };
+            var points = AxisPlacementCalculator.EquallySpacedPoints(first, start, end, towardEnd, spacingMm, endClearanceMm);
+            var definition = IsoDefinition();
+            ResolvePipe(first, definition);
+            batchMarkerRadiusMm = Math.Max(75, (sourceBinding.OutsideMm ?? definition.Dn) / 2
+                + (sourceBinding.InsulationMm ?? 0) + 30);
+            batchDisplay?.Close();
+            batchDisplay = null;
+            batchPoints = null;
+            batchDisplay = PipeClampTransientPreview.CreateBatchMarkers(points, scale, batchMarkerRadiusMm);
+            batchPoints = points;
+            return points.Length;
+        }
+
         internal void Confirm()
         {
             if(!LicenseService.IsActivated)throw new InvalidOperationException("请先激活软件。");
@@ -179,7 +211,8 @@ namespace SteelSectionProbe
             LastConfirmedNative=false;
             if(NativePipeSupportSource.Eligible(sourceBinding))
             {
-                ConfirmNative();
+                if (batchPoints == null) ConfirmNative();
+                else ConfirmNativeBatch();
                 LastConfirmedNative=true;
             }
             else ConfirmOrdinary();
@@ -219,10 +252,10 @@ namespace SteelSectionProbe
 
         private static string N(double value) { return value.ToString("0.###",CultureInfo.InvariantCulture); }
 
-        private string NativeRecipe(string code, double scale)
+        private string NativeRecipe(string code, double[] pointMm)
         {
             var recipe = new NativePipeSupportRecipe { Code = code, CellName = cellName,
-                CenterMm = new[] { center.X / scale, center.Y / scale, center.Z / scale },
+                CenterMm = pointMm,
                 Axis = new[] { axis.X, axis.Y, axis.Z } };
             switch (kind)
             {
@@ -230,7 +263,7 @@ namespace SteelSectionProbe
                 case PipeClampKind.U3BearingUBolt: recipe.U3 = u3Plan; break;
                 case PipeClampKind.A2StandardTwoBolt: recipe.A2 = a2Plan; break;
                 case PipeClampKind.A22ColdTwoBolt: case PipeClampKind.A24ColdFourBolt: recipe.A22 = a22Plan; break;
-                case PipeClampKind.E1Guide: recipe.E1 = e1Plan; break;
+                case PipeClampKind.E1Guide: recipe.E1 = e1Plan.At(pointMm); break;
                 case PipeClampKind.K1Limit: recipe.K1 = k1Plan; break;
                 case PipeClampKind.T4Insulated: case PipeClampKind.L2ColdShoe:
                     recipe.Shoe = t4Layout; recipe.Boolean = t4Boolean;
@@ -263,60 +296,98 @@ namespace SteelSectionProbe
             instance[name].StringValue=value;
         }
 
+        private Bentley.ECObjects.Instance.IECInstance ResolvePipe(double[] point, NativePipeSupportDefinition definition)
+        {
+            Func<double, int?> matchDn = null;
+            if (!outsideOverride) matchDn = value => PipeClampCatalog.MatchPipeDn(kind, value);
+            return NativePipeSupportSource.Resolve(sourceBinding, point, definition.Dn, matchDn, outsideOverride);
+        }
+
         private void ConfirmNative()
         {
-            try
+            ConfirmWithPreviewRecovery(() => NativeSupportLog.Run(log =>
             {
-                NativeSupportLog.Run(log=>
+                double scale = Session.Instance.GetActiveDgnModel().GetModelInfo().UorPerMeter / 1000.0;
+                var point = new[] { center.X / scale, center.Y / scale, center.Z / scale };
+                var definition = IsoDefinition();
+                WriteNative(point, scale, definition, ResolvePipe(point, definition), ReleaseDisplay, log);
+            }));
+        }
+
+        private void ConfirmNativeBatch()
+        {
+            ConfirmWithPreviewRecovery(() => NativeSupportLog.Run(log =>
+            {
+                var definition = IsoDefinition();
+                var pipe = ResolvePipe(batchPoints[0], definition);
+                if (batchPoints.Length > 1) ResolvePipe(batchPoints[batchPoints.Length - 1], definition);
+                double scale = sourceBinding.SourceUorPerMm;
+                NativePipeSupportWriter.InTransaction(registerRollback =>
                 {
-                    var definition=IsoDefinition();
-                    log("确认源元素="+sourceBinding.ElementId+"；原生身份="+sourceBinding.NativePipeInstanceId+"；类别="+definition.Code);
-                    double scale=Session.Instance.GetActiveDgnModel().GetModelInfo().UorPerMeter/1000.0;
-                    var point=new[]{center.X/scale,center.Y/scale,center.Z/scale};
-                    Func<double,int?> matchDn=null;
-                    if(!outsideOverride) matchDn=value=>PipeClampCatalog.MatchPipeDn(kind,value);
-                    var pipe=NativePipeSupportSource.Resolve(sourceBinding,point,definition.Dn,matchDn,outsideOverride);
-                    DTransform3d placement,inverse;
-                    NativePipeSupportSource.Frame(center,axis,out placement,out inverse);
-                    string recipe = NativeRecipe(definition.Code, scale);
-                    var instance=BMECInstanceManager.Instance.CreateECInstance(NativePipeSupportDefinition.NativeClass,true);
-                    if(instance==null)throw new InvalidOperationException("当前工作集没有正式管夹原生组件类，请先运行 Deployment\\Install-NativeSupportEditing.ps1 安装并重启 OPM。");
-                    Text(instance,"SSP_RECIPE",recipe);
-                    Text(instance,"DEVICE_TYPE_CODE",NativePipeSupportDefinition.DeviceTypeCode);
-                    Text(instance,"NAME",NativePipeSupportDefinition.DeviceTypeCode+"-"+Guid.NewGuid().ToString("N"));
-                    Text(instance,"ALIAS",definition.Label);
-                    Text(instance,"DESCRIPTION",definition.Description);
-                    Text(instance,"SPECIFICATION",pipe["SPECIFICATION"].StringValue??"");
-                    NativeSupportData.RequireProperty(instance,"NOMINAL_DIAMETER");
-                    var nominal=instance.ClassDefinition.Properties(true).First(p=>p.Name=="NOMINAL_DIAMETER");
-                    if(string.Equals(nominal.Type.Name,"string",StringComparison.OrdinalIgnoreCase))
-                        instance["NOMINAL_DIAMETER"].StringValue=definition.Dn.ToString(CultureInfo.InvariantCulture);
-                    else instance["NOMINAL_DIAMETER"].DoubleValue=pipe["NOMINAL_DIAMETER"].DoubleValue;
-                    log("类别="+definition.Code+"；标注="+definition.Label+"；父管="+pipe.InstanceId);
-                    log("目标位置(mm)="+N(point[0])+","+N(point[1])+","+N(point[2])+"；UOR/mm="+N(scale));
-                    NativePipeSupportWriter.Create(instance,pipe,placement,point,
-                        null,
-                        (support,element)=>
-                        {
-                            ValidateNativeComponent(support,definition.Label,recipe);
-                            string tag=support.Instance["ALIAS"].StringValue;
-                            AttachStatistics(element);
-                            NativePipeSupportStore.Write(element,new NativePipeSupportRecord {
-                                Code=definition.Code,Dn=definition.Dn,NativeClass=NativePipeSupportDefinition.NativeClass,
-                                PipeInstanceId=pipe.InstanceId,SupportInstanceId=support.Instance.InstanceId,
-                                IsoTag=tag,NativeName=support.Instance["NAME"].StringValue,Description=definition.Description,
-                                RecipeVersion=1,Xmm=point[0],Ymm=point[1],Zmm=point[2] });
-                            log("ISO引注="+tag+"；原生实例编号="+support.Instance["NAME"].StringValue+"；描述="+definition.Description);
-                            log("原生组件及完整配方已保存；ISO引注由SSP_PIPE_CLAMP限定读取ALIAS。");
-                        },ReleaseDisplay,log,support=>ValidateNativeComponent(support,definition.Label,recipe),parametric:true);
+                    for (int i = 0; i < batchPoints.Length; i++)
+                    {
+                        try { WriteNative(batchPoints[i], scale, definition, pipe, null, log, registerRollback); }
+                        catch (Exception error)
+                        { throw new InvalidOperationException("第 " + (i + 1) + " 件写入失败：" + error.Message, error); }
+                    }
+                    ReleaseDisplay();
                 });
-            }
-            catch(Exception error)
+            }));
+        }
+
+        private void ConfirmWithPreviewRecovery(Action write)
+        {
+            try { write(); }
+            catch (Exception error)
             {
                 try { RestoreDisplay(); }
-                catch(Exception restoreError) { throw new AggregateException("原生确认失败，预览恢复也失败；请取消后重新点取。",error,restoreError); }
+                catch (Exception restoreError)
+                { throw new AggregateException("原生确认失败，预览恢复也失败；请取消后重新点取。", error, restoreError); }
                 throw;
             }
+        }
+
+        private void WriteNative(double[] point, double scale, NativePipeSupportDefinition definition,
+            Bentley.ECObjects.Instance.IECInstance pipe, Action complete, Action<string> log,
+            Action<Action<bool>> registerRollback = null)
+        {
+            log("确认源元素=" + sourceBinding.ElementId + "；原生身份=" + sourceBinding.NativePipeInstanceId + "；类别=" + definition.Code);
+            var location = new DPoint3d(point[0] * scale, point[1] * scale, point[2] * scale);
+            DTransform3d placement, inverse;
+            NativePipeSupportSource.Frame(location, axis, out placement, out inverse);
+            string recipe = NativeRecipe(definition.Code, point);
+            var instance = BMECInstanceManager.Instance.CreateECInstance(NativePipeSupportDefinition.NativeClass, true);
+            if (instance == null)
+                throw new InvalidOperationException("当前工作集没有正式管夹原生组件类，请先运行 Deployment\\Install-NativeSupportEditing.ps1 安装并重启 OPM。");
+            Text(instance,"SSP_RECIPE",recipe);
+            Text(instance,"DEVICE_TYPE_CODE",NativePipeSupportDefinition.DeviceTypeCode);
+            Text(instance,"NAME",NativePipeSupportDefinition.DeviceTypeCode+"-"+Guid.NewGuid().ToString("N"));
+            Text(instance,"ALIAS",definition.Label);
+            Text(instance,"DESCRIPTION",definition.Description);
+            Text(instance,"SPECIFICATION",pipe["SPECIFICATION"].StringValue??"");
+            NativeSupportData.RequireProperty(instance,"NOMINAL_DIAMETER");
+            var nominal=instance.ClassDefinition.Properties(true).First(p=>p.Name=="NOMINAL_DIAMETER");
+            if(string.Equals(nominal.Type.Name,"string",StringComparison.OrdinalIgnoreCase))
+                instance["NOMINAL_DIAMETER"].StringValue=definition.Dn.ToString(CultureInfo.InvariantCulture);
+            else instance["NOMINAL_DIAMETER"].DoubleValue=pipe["NOMINAL_DIAMETER"].DoubleValue;
+            log("类别="+definition.Code+"；标注="+definition.Label+"；父管="+pipe.InstanceId);
+            log("目标位置(mm)="+N(point[0])+","+N(point[1])+","+N(point[2])+"；UOR/mm="+N(scale));
+            NativePipeSupportWriter.Create(instance,pipe,placement,point,
+                null,
+                (support,element)=>
+                {
+                    ValidateNativeComponent(support,definition.Label,recipe);
+                    string tag=support.Instance["ALIAS"].StringValue;
+                    AttachStatistics(element);
+                    NativePipeSupportStore.Write(element,new NativePipeSupportRecord {
+                        Code=definition.Code,Dn=definition.Dn,NativeClass=NativePipeSupportDefinition.NativeClass,
+                        PipeInstanceId=pipe.InstanceId,SupportInstanceId=support.Instance.InstanceId,
+                        IsoTag=tag,NativeName=support.Instance["NAME"].StringValue,Description=definition.Description,
+                        RecipeVersion=1,Xmm=point[0],Ymm=point[1],Zmm=point[2] });
+                    log("ISO引注="+tag+"；原生实例编号="+support.Instance["NAME"].StringValue+"；描述="+definition.Description);
+                    log("原生组件及完整配方已保存；ISO引注由SSP_PIPE_CLAMP限定读取ALIAS。");
+                },complete,log,support=>ValidateNativeComponent(support,definition.Label,recipe),
+                parametric:true,registerRollback:registerRollback);
         }
 
         private static void ValidateNativeComponent(BMECObject support,string expected,string recipe)
@@ -357,11 +428,17 @@ namespace SteelSectionProbe
 
         private void RestoreDisplay()
         {
-            if(display!=null)return;
-            var graphics=BuildCell(cellName);
-            try { display=PipeClampTransientPreview.Create(graphics); }
-            catch { graphics.Dispose();throw; }
-            preview?.Dispose();preview=graphics;
+            if (display == null)
+            {
+                var graphics = BuildCell(cellName);
+                try { display = PipeClampTransientPreview.Create(graphics); }
+                catch { graphics.Dispose(); throw; }
+                preview?.Dispose();
+                preview = graphics;
+            }
+            if (batchPoints != null && batchDisplay == null)
+                batchDisplay = PipeClampTransientPreview.CreateBatchMarkers(batchPoints,
+                    sourceBinding.SourceUorPerMm, batchMarkerRadiusMm);
         }
 
         internal void Cancel()
@@ -377,12 +454,15 @@ namespace SteelSectionProbe
             u3Plan=null;a1Plan=null;a2Plan=null;a22Plan=null;e1Plan=null;k1Plan=null;t4Layout=null;t4Boolean=null;
             t4BuildPipe=false; t4BuildInsulation=false;
             sourceBinding=null;
+            batchPoints=null;
         }
 
         private void ReleaseDisplay()
         {
             PipeClampTransientPreview.RetryPending();
             for(int i=pendingDisplays.Count-1;i>=0;i--){pendingDisplays[i].Close();pendingDisplays.RemoveAt(i);}
+            batchDisplay?.Close();
+            batchDisplay=null;
             if(display==null)return;
             display.Close();display=null;
         }

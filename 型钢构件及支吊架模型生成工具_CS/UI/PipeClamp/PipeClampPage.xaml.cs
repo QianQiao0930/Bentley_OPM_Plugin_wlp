@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -25,6 +25,7 @@ namespace SteelSectionProbe
         private bool sliding;
         private int slideRevision;
         private bool syncingOffset, offsetPending;
+        private int batchPreviewCount;
 
 
         public string PageId { get { return "pipe-clamp"; } }
@@ -712,6 +713,18 @@ namespace SteelSectionProbe
             Status("管卡方向调整已取消。",false);
         }
 
+        private void BatchInput_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!ready) return;
+            bool enabled = BatchPlacementCheck.IsChecked == true;
+            BatchOptions.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            ConfirmButton.Content = enabled ? "生成整批" : "确定生成";
+            if (selection == null) return;
+            ConfirmButton.IsEnabled = false;
+            PreviewUpdateHint.Set(UpdateButton, true);
+            Status("等距布置参数已更改，请更新预览。", false);
+        }
+
         private void Regenerate()
         {
             if(selection==null) return;
@@ -796,13 +809,21 @@ namespace SteelSectionProbe
                         PreviewText.Text="预览："+(string.IsNullOrEmpty(layout.Number)?"未编号":layout.Number);
                     }
                 }
-                if(selection!=null && !string.IsNullOrEmpty(selection.AxisNote))
-                    PreviewText.ToolTip=selection.AxisNote;
+                PreviewText.Tag=selection.AxisNote;
                 preview.SetOutsideOverride(customOutside);
                 preview.BindSource(selection);
+                batchPreviewCount = 0;
+                if (BatchPlacementCheck.IsChecked == true)
+                {
+                    double spacing = Number(BatchSpacingText.Text, "间距");
+                    double endClearance = Number(BatchEndClearanceText.Text, "末端预留");
+                    batchPreviewCount = preview.PreviewBatch(BatchDirection.SelectedIndex == 0, spacing, endClearance);
+                    PreviewText.Text += " · 共 " + batchPreviewCount + " 件";
+                }
                 UpdatePositionReadout();
                 ConfirmButton.IsEnabled=true;PreviewUpdateHint.Set(UpdateButton,false);
-                Status(customOutside?
+                Status(batchPreviewCount > 0 ?
+                    "等距布置预览共 " + batchPreviewCount + " 件，首件显示实体，其余显示定位标记。" : customOutside?
                     "管夹预览已生成；按所选外径生成，确定后写入材料清单并关联管道供轴测图提取。":
                     selection.IsPipe&&!selection.IsFromReference?
                     "管夹预览已生成；确定后写入材料清单，并关联管道供轴测图提取。":
@@ -988,10 +1009,15 @@ namespace SteelSectionProbe
                 selection=null;axisOffsetMm=0;UpdatePositionReadout();PreviewUpdateHint.Set(UpdateButton,false); ConfirmButton.IsEnabled=false;
                 ResetAuxiliaryLineOption();
 
-                PreviewText.Text=(preview.LastConfirmedNative?"已生成原生支吊架并关联管道，可重新提取轴测图。":"已生成普通管夹并写入本地材料清单。")+(!locating?"点【开始点取】可放置下一处。":
+                string generated = batchPreviewCount > 0
+                    ? "已生成 " + batchPreviewCount + " 件原生管夹并关联管道，可重新提取轴测图。"
+                    : (preview.LastConfirmedNative?"已生成原生支吊架并关联管道，可重新提取轴测图。":"已生成普通管夹并写入本地材料清单。");
+                PreviewText.Text=generated+(!locating?"点【开始点取】可放置下一处。":
                     "点取仍在进行中，可直接点取下一处。");
                 PreviewText.Text += " 写入耗时 "+writeElapsed+"。";
-                Status("管夹已生成；写入耗时 "+writeElapsed+"。",false);
+                Status((batchPreviewCount > 0 ? "已生成 " + batchPreviewCount + " 件管夹" : "管夹已生成")
+                    + "；写入耗时 " + writeElapsed + "。", false);
+                batchPreviewCount = 0;
             }
             catch(Exception ex) { Status("确认失败："+ex.Message,true); }
         }

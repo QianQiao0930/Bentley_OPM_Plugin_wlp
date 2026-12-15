@@ -17,8 +17,14 @@ namespace SteelSectionProbe
         internal static void Create(IECInstance instance, IECInstance pipe, DTransform3d placement,
             double[] pointMm, Func<Element> graphicsFactory, Action<BMECObject, Element> attach,
             Action complete, Action<string> log, Action<BMECObject> validateReadback = null, bool parametric = false,
-            string parentClassName = "PIPE")
+            string parentClassName = "PIPE", Action<Action<bool>> registerRollback = null)
         {
+            if (registerRollback == null)
+            {
+                InTransaction(rollback => Create(instance, pipe, placement, pointMm, graphicsFactory,
+                    attach, complete, log, validateReadback, parametric, parentClassName, rollback));
+                return;
+            }
             if (!LicenseService.IsActivated) throw new InvalidOperationException("请先激活软件。");
             if (TransactionManager.IsUndoInProgress) throw new InvalidOperationException("正在撤销/重做，请稍后再试。");
             // 现有直管调用仍默认严格PIPE；弯头入口先重读/验证，再显式传入其实际类名。
@@ -36,13 +42,15 @@ namespace SteelSectionProbe
             if (scale <= 0 || pointMm == null || pointMm.Length != 3) throw new InvalidOperationException("模型单位或支撑点无效。");
             foreach (double value in pointMm) NativeSupportData.Finite(value);
             var api = BMECApi.Instance;
-            if (!TransactionManager.IsActive) TransactionManager.Activate();
-            if (!TransactionManager.IsActive) throw new InvalidOperationException("无法启用模型撤销事务。");
-            TransactionManager.CloseCurrentTransaction(true);
-            var mark = TransactionManager.CurrentTransactionPosition;
             bool deferred = api.DeferCommits;
             BMECObject support = null;
             int cacheKey = -1;
+            registerRollback(rolledBack =>
+            {
+                if (!rolledBack) { Retain(support, cacheKey, log); return; }
+                if (cacheKey >= 0) api.ObjectCache.Remove(cacheKey);
+                support?.Dispose();
+            });
             log("写入前DeferCommits=" + deferred + "；本次立即提交，不提交全局待处理集合。");
             try
             {
@@ -71,7 +79,7 @@ namespace SteelSectionProbe
                             NativeSupportData.Validate(readback.Object, pipe.InstanceId, pointMm, scale, log, parametric);
                             validateReadback?.Invoke(readback.Object);
                         }
-                        complete();
+                        complete?.Invoke();
                     };
                 if (parametric)
                 {
@@ -84,27 +92,44 @@ namespace SteelSectionProbe
                 }
                 else using (var graphics = graphicsFactory())
                     NativeSupportGraphics.Create(support, graphics, placement, log, finish);
+            }
+            finally { api.DeferCommits = deferred; log("已恢复DeferCommits=" + deferred); }
+        }
+
+        internal static void InTransaction(Action<Action<Action<bool>>> write)
+        {
+            if (!LicenseService.IsActivated) throw new InvalidOperationException("请先激活软件。");
+            if (TransactionManager.IsUndoInProgress) throw new InvalidOperationException("正在撤销/重做，请稍后再试。");
+            if (!TransactionManager.IsActive) TransactionManager.Activate();
+            if (!TransactionManager.IsActive) throw new InvalidOperationException("无法启用模型撤销事务。");
+            TransactionManager.CloseCurrentTransaction(true);
+            var mark = TransactionManager.CurrentTransactionPosition;
+            var cleanup = new List<Action<bool>>();
+            try
+            {
+                write(cleanup.Add);
                 TransactionManager.CloseCurrentTransaction(true);
             }
             catch (Exception error)
             {
-                StatusInt rollback;
-                try { rollback = TransactionManager.CancelToPosition(mark, false); }
-                catch (Exception rollbackError)
+                var errors = new List<Exception> { error };
+                bool rolledBack = false;
+                try
                 {
-                    Retain(support, cacheKey, log);
-                    throw new AggregateException("支吊架写入失败且回滚未完成，请检查模型。", error, rollbackError);
+                    var status = TransactionManager.CancelToPosition(mark, false);
+                    rolledBack = status == StatusInt.Success;
+                    if (!rolledBack) errors.Add(new InvalidOperationException("模型回滚返回：" + status));
                 }
-                if (rollback != StatusInt.Success)
+                catch (Exception rollbackError) { errors.Add(rollbackError); }
+                for (int i = cleanup.Count - 1; i >= 0; i--)
                 {
-                    Retain(support, cacheKey, log);
-                    throw new InvalidOperationException("支吊架写入失败且回滚未完成，请检查模型：" + rollback, error);
+                    try { cleanup[i](rolledBack); }
+                    catch (Exception cleanupError) { errors.Add(cleanupError); }
                 }
-                if (cacheKey >= 0) api.ObjectCache.Remove(cacheKey);
-                support?.Dispose();
+                if (errors.Count > 1)
+                    throw new AggregateException("支吊架写入失败且回滚或缓存清理未完成，请检查模型。", errors);
                 throw new InvalidOperationException("支吊架写入失败，已回滚本次写入：" + error.Message, error);
             }
-            finally { api.DeferCommits = deferred; log("已恢复DeferCommits=" + deferred); }
         }
 
         private static void Retain(BMECObject support, int cacheKey, Action<string> log)

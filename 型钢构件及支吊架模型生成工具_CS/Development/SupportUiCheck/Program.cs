@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -33,6 +33,47 @@ namespace SteelSectionProbe
                     var scroll=Children<ScrollViewer>(page).FirstOrDefault(s=>s.VerticalScrollBarVisibility==ScrollBarVisibility.Auto&&s.HorizontalScrollBarVisibility==ScrollBarVisibility.Disabled);
                     if(scroll!=null){double y=confirm==null?0:confirm.TranslatePoint(new Point(),root).Y;scroll.ScrollToBottom();Arrange(root);if(confirm!=null)Check(Math.Abs(confirm.TranslatePoint(new Point(),root).Y-y)<.01,"滚动不移动操作区 "+pair.Item1);Save(root,Path.Combine(output,pair.Item1+"-parameters-bottom.png"));scroll.ScrollToTop();Arrange(root);}
                     foreach(var button in Children<Button>(page).Where(b=>b.IsVisible&&b.ActualWidth>30)){var pos=button.TranslatePoint(new Point(),root);Check(pos.X+button.ActualWidth<=400.1,"操作按钮不超右边界 "+pair.Item1+button.Content);}
+                    if (pair.Item1 == "pipe-clamp")
+                    {
+                        var options = (FrameworkElement)page.FindName("BatchOptions");
+                        var spacing = (TextBox)page.FindName("BatchSpacingText");
+                        var endClearance = (TextBox)page.FindName("BatchEndClearanceText");
+                        var direction = (ComboBox)page.FindName("BatchDirection");
+                        Check(options.Visibility == Visibility.Collapsed, "等距布置参数默认收起");
+                        double confirmY = confirm.TranslatePoint(new Point(),root).Y;
+                        options.Visibility = Visibility.Visible;
+                        Arrange(root);
+                        Check(spacing.Text == "2000" && endClearance.Text == "0" && direction.Items.Count == 2,
+                            "间距和末端预留默认值及双向选项");
+                        var right = endClearance.TranslatePoint(new Point(),root).X + endClearance.ActualWidth;
+                        Check(spacing.ActualWidth > 70 && endClearance.ActualWidth > 70 && right <= 400,
+                            "等距布置数字输入在窄面板内可见");
+                        Check(Math.Abs(confirm.TranslatePoint(new Point(),root).Y-confirmY)<.01, "展开批量参数不移动确认按钮");
+                        Save(root,Path.Combine(output,"pipe-clamp-batch.png"));
+                        var previewText = (TextBlock)page.FindName("PreviewText");
+                        previewText.Text = "已生成 8 件原生管夹并关联管道，可重新提取轴测图。点「开始点取」可放置下一处。写入耗时 0.925 s。";
+                        var offset = (TextBox)page.FindName("AxisOffsetText");
+                        var placement = (FrameworkElement)page.FindName("PlacementPanel");
+                        confirm.Content = "生成整批";
+                        foreach (double height in new[] { 560d, 600d })
+                        {
+                            Arrange(root,height);
+                            var footer = (FrameworkElement)root.FindName("WorkspaceFooter");
+                            var confirmBottom = confirm.TranslatePoint(new Point(0,confirm.ActualHeight),root).Y;
+                            Check(confirmBottom <= footer.TranslatePoint(new Point(),root).Y,
+                                "小窗口完整显示生成按钮 " + height + " confirm=" + confirmBottom + " footer=" + footer.TranslatePoint(new Point(),root).Y + " panel=" + placement.ActualHeight + " scroll=" + scroll.ActualHeight);
+                            Check(scroll != null && scroll.ActualHeight >= 30 && scroll.ScrollableHeight > 0,
+                                "小窗口保留参数滚动区 " + height);
+                            Check(Children<Button>(placement).Count() == 7 &&
+                                Children<Button>(placement).All(b => b.ActualHeight >= 26 && b.ActualHeight <= 28 && b.ActualWidth >= 55) &&
+                                Math.Abs(offset.ActualHeight-26) < .01, "点取区七个紧凑按钮和偏移输入");
+                        }
+                        Arrange(root,560);
+                        Save(root,Path.Combine(output,"pipe-clamp-compact-400-560.png"),560);
+                        confirm.Content = "确定生成";
+                        options.Visibility = Visibility.Collapsed;
+                        Arrange(root);
+                    }
                     var tabs=page.FindName("PageTabs") as TabControl;
                     if(tabs!=null){tabs.SelectedIndex=1;Arrange(root);Check(((DataGrid)page.FindName("SummaryGrid")).Columns.Count==5,"消防全部统计列 "+pair.Item1); Check(((DataGrid)page.FindName("SummaryGrid")).Columns.Sum(c=>c.MinWidth)>((DataGrid)page.FindName("SummaryGrid")).ActualWidth,"统计列保持可读宽度并横向滚动 "+pair.Item1);Save(root,Path.Combine(output,pair.Item1+"-statistics-400-880.png"));tabs.SelectedIndex=0;Arrange(root);}
                     string[] variants=pair.Item1=="pipe-clamp"?new[]{"A1Panel","A2Panel","A22Panel","A24Panel","E1Panel","K1Panel","T4Panel","L2Panel","U3Panel"}:pair.Item1=="vertical-pipe-support"?new[]{"TrunnionPanel","EarPlatePanel"}:new string[0];
@@ -137,8 +178,8 @@ namespace SteelSectionProbe
         }
         private static void ShowPanels(UserControl page,string[] names,string visible)
         { foreach(string name in names) { var node=page.FindName(name) as FrameworkElement; if(node!=null)node.Visibility=name==visible?Visibility.Visible:Visibility.Collapsed; } }
-        private static void Arrange(FrameworkElement root){root.Measure(new Size(400,880));root.Arrange(new Rect(0,0,400,880));root.UpdateLayout();root.Dispatcher.Invoke(()=>{},DispatcherPriority.Background);root.UpdateLayout();}
-        private static void Save(FrameworkElement root,string path){var bmp=new RenderTargetBitmap(400,880,96,96,PixelFormats.Pbgra32);bmp.Render(root);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));using(var file=File.Create(path))png.Save(file);}
+        private static void Arrange(FrameworkElement root,double height=880){root.Measure(new Size(400,height));root.Arrange(new Rect(0,0,400,height));root.UpdateLayout();root.Dispatcher.Invoke(()=>{},DispatcherPriority.Background);root.UpdateLayout();}
+        private static void Save(FrameworkElement root,string path,int height=880){var bmp=new RenderTargetBitmap(400,height,96,96,PixelFormats.Pbgra32);bmp.Render(root);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));using(var file=File.Create(path))png.Save(file);}
         private static System.Collections.Generic.IEnumerable<T> Children<T>(DependencyObject parent)where T:DependencyObject{if(parent is T)yield return (T)parent;for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)foreach(var child in Children<T>(VisualTreeHelper.GetChild(parent,i)))yield return child;}
         private static UserControl Load(string path){var doc=XDocument.Load(path);XNamespace x="http://schemas.microsoft.com/winfx/2006/xaml";doc.Root.Attribute(x+"Class").Remove();doc.Root.Attribute(x+"ClassModifier").Remove();foreach(var e in doc.Descendants()){foreach(var a in e.Attributes().Where(a=>a.Name.LocalName=="Click").ToArray())a.Remove();if(e.Name.LocalName=="ResourceDictionary"&&e.Attribute("Source")!=null)e.Attribute("Source").Value=new Uri(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path),e.Attribute("Source").Value))).AbsoluteUri;}using(var reader=doc.CreateReader())return (UserControl)XamlReader.Load(reader);}
     }

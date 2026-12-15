@@ -46,6 +46,7 @@
 <Compile Include="../../OpenPlant/NativePipeSupport/NativePipeSupportSource.cs" Link="NativePipeSupportSource.cs"/>
 <Compile Include="../../Infrastructure/NativePipeSupport/NativePipeSupportStore.cs" Link="NativePipeSupportStore.cs"/>
 <Compile Include="../../Services/SupportModelLevel.cs" Link="SupportModelLevel.cs"/>
+<Compile Include="../../Services/AxisPlacement/AxisPlacementCalculator.cs" Link="AxisPlacementCalculator.cs"/>
 <Compile Include="../../Tools/PipeClamp/PipeClampPreviewSession.cs" Link="PipeClampPreviewSession.cs"/>
 <Compile Include="../../Tools/PipeClamp/PipeClampTransientPreview.cs" Link="PipeClampTransientPreview.cs"/>
 <Compile Include="../../UI/PipeClamp/PipeClampLastChoice.cs" Link="PipeClampLastChoice.cs"/>
