@@ -82,6 +82,12 @@ namespace SteelSectionProbe.PipeNumbers
             ApplyFilter();
         }
 
+        private void SourceFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (PipeGrid == null) return;
+            ApplyFilter();
+        }
+
         private void Refresh()
         {
             if (refreshing) return;
@@ -151,7 +157,12 @@ namespace SteelSectionProbe.PipeNumbers
         {
             if (PipeGrid == null) return;
             string query = SearchBox == null ? "" : (SearchBox.Text ?? "").Trim();
+            int sourceFilter = SourceFilterBox == null ? 0 : SourceFilterBox.SelectedIndex;
             IEnumerable<PipeNumberRow> rows = allRows;
+            if (sourceFilter == 1)
+                rows = rows.Where(row => row.SourceKind == PipeNumberSourceKind.Active);
+            else if (sourceFilter == 2)
+                rows = rows.Where(row => row.SourceKind == PipeNumberSourceKind.Referenced);
             if (query.Length > 0)
             {
                 rows = rows.Where(row => Contains(row.Number, query)
@@ -165,16 +176,30 @@ namespace SteelSectionProbe.PipeNumbers
 
             if (EmptyText != null)
             {
-                EmptyText.Text = result == null
-                    ? "读取失败，请查看下方问题说明。"
-                    : "没有读取到管道数据。请确认活动模型中有 OpenPlant 管道，或参考文件是否已加载。";
-                EmptyText.Visibility = allRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (allRows.Count == 0)
+                {
+                    EmptyText.Text = result == null
+                        ? "读取失败，请查看下方问题说明。"
+                        : "没有读取到管道数据。请确认活动模型中有 OpenPlant 管道，或参考文件是否已加载。";
+                    EmptyText.Visibility = Visibility.Visible;
+                }
+                else if (shown.Count == 0)
+                {
+                    EmptyText.Text = "没有符合当前筛选的管线。";
+                    EmptyText.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    EmptyText.Visibility = Visibility.Collapsed;
+                }
             }
 
             if (StatusText != null)
             {
                 string info = "显示 " + shown.Count.ToString(CultureInfo.InvariantCulture)
                     + " / " + allRows.Count.ToString(CultureInfo.InvariantCulture) + " 行";
+                if (sourceFilter == 1) info += " · 仅活动模型";
+                else if (sourceFilter == 2) info += " · 仅参考模型";
                 if (query.Length > 0) info += "（搜索：“" + query + "”）";
                 if (result != null && result.DuplicateElementCount > 0)
                     info += " · 已去重 " + result.DuplicateElementCount.ToString(CultureInfo.InvariantCulture) + " 项";

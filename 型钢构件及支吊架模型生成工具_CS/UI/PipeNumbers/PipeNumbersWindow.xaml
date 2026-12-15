@@ -127,6 +127,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <Grid Grid.Column="0">
                 <TextBox x:Name="SearchBox" TextChanged="Search_TextChanged"
@@ -135,7 +136,14 @@
                            Margin="11,0,0,0" VerticalAlignment="Center"
                            Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"/>
             </Grid>
-            <Button x:Name="RefreshButton" Grid.Column="1" Content="刷新" Margin="8,0,0,0"
+            <ComboBox x:Name="SourceFilterBox" Grid.Column="1" Width="150" Margin="8,0,0,0"
+                      SelectedIndex="0" SelectionChanged="SourceFilter_SelectionChanged"
+                      ToolTip="按来源筛选：全部、仅活动模型、仅参考模型">
+                <ComboBoxItem Content="全部来源"/>
+                <ComboBoxItem Content="仅活动模型"/>
+                <ComboBoxItem Content="仅参考模型"/>
+            </ComboBox>
+            <Button x:Name="RefreshButton" Grid.Column="2" Content="刷新" Margin="8,0,0,0"
                     Style="{StaticResource SecondaryButtonStyle}" Click="Refresh_Click"/>
         </Grid>
 
