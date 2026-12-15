@@ -53,6 +53,18 @@ namespace SteelSectionProbe.PipeNumbers
                 new object[] { "表格文件", comparison.TableFileName ?? "" },
                 new object[] { "表格路径", comparison.TableFilePath ?? "" }
             };
+            if (comparison.Table != null && comparison.Table.NumberColumnIndex >= 0
+                && comparison.Table.NumberColumnIndex < comparison.Table.Headers.Count)
+            {
+                string column = (comparison.Table.Headers[comparison.Table.NumberColumnIndex] ?? "").Trim();
+                if (column.Length == 0)
+                    column = "第 " + (comparison.Table.NumberColumnIndex + 1)
+                        .ToString(CultureInfo.InvariantCulture) + " 列";
+                if (comparison.Table.NumberColumnManual) column += "（人工指定）";
+                rows.Add(new object[] { "管线号列", column });
+            }
+            if (comparison.Table != null && !string.IsNullOrEmpty(comparison.Table.SheetName))
+                rows.Add(new object[] { "表格工作表", comparison.Table.SheetName });
             if (comparison.Issues != null && comparison.Issues.Count > 0)
             {
                 rows.Add(new object[0]);

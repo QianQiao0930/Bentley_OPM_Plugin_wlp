@@ -33,9 +33,12 @@ namespace SteelSectionProbe.PipeNumbers
 
         internal string FilePath { get; set; }
         internal string FileName { get; set; }
+        internal string SheetName { get; set; }
         internal char Delimiter { get; set; }
         internal int HeaderRowIndex { get; set; }
         internal int NumberColumnIndex { get; set; }
+        internal bool NeedsColumnSelection { get; set; }
+        internal bool NumberColumnManual { get; set; }
         internal int SequenceColumnIndex { get; set; }
         internal int QuantityColumnIndex { get; set; }
         internal int PidColumnIndex { get; set; }
@@ -56,6 +59,42 @@ namespace SteelSectionProbe.PipeNumbers
                 return "";
             return row.Cells[column] ?? "";
         }
+
+        /// <summary>列出可作为管线号列的候选列及示例值，供人工指定。</summary>
+        internal List<PipeNumberColumnOption> GetColumnOptions()
+        {
+            var options = new List<PipeNumberColumnOption>();
+            for (int column = 0; column < Headers.Count; column++)
+            {
+                string header = (Headers[column] ?? "").Trim();
+                var samples = new List<string>();
+                foreach (PipeNumberTableRow row in Rows)
+                {
+                    string value = Cell(row, column).Trim();
+                    if (value.Length == 0) continue;
+                    samples.Add(value);
+                    if (samples.Count >= 3) break;
+                }
+                if (header.Length == 0 && samples.Count == 0) continue;
+                options.Add(new PipeNumberColumnOption
+                {
+                    ColumnIndex = column,
+                    ColumnLabel = "第 " + (column + 1).ToString() + " 列",
+                    Header = header.Length == 0 ? "（无表头）" : header,
+                    Samples = samples.Count == 0 ? "（无示例值）" : string.Join("  |  ", samples.ToArray())
+                });
+            }
+            return options;
+        }
+    }
+
+    /// <summary>人工指定管线号列时的候选项。</summary>
+    internal sealed class PipeNumberColumnOption
+    {
+        public int ColumnIndex { get; set; }
+        public string ColumnLabel { get; set; }
+        public string Header { get; set; }
+        public string Samples { get; set; }
     }
 
     internal enum PipeNumberComparisonKind

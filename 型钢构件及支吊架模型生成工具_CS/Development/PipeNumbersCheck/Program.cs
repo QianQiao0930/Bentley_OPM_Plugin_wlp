@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using SteelSectionProbe.PipeNumbers;
@@ -29,10 +30,10 @@ namespace SteelSectionProbe.PipeNumbersCheck
                     passed++;
                     Console.WriteLine("PASS " + testCase.Name);
                 }
-                catch (Exception error)
-                {
-                    Console.WriteLine("FAIL " + testCase.Name + " — " + error.Message);
-                }
+            catch (Exception error)
+            {
+                Console.WriteLine("FAIL " + testCase.Name + " — " + error.Message);
+            }
             }
 
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
@@ -463,7 +464,8 @@ namespace SteelSectionProbe.PipeNumbersCheck
 
             cases.Add(new TestCase("T19 CSV 文件读取、BOM 与表头定位", delegate
             {
-                string path = Path.Combine(Path.GetTempPath(),
+                // 使用测试程序集所在目录，避免宿主沙箱限制系统临时目录写入。
+                string path = Path.Combine(AppContext.BaseDirectory,
                     "pipe-numbers-check-" + Guid.NewGuid().ToString("N") + ".csv");
                 try
                 {
@@ -482,18 +484,28 @@ namespace SteelSectionProbe.PipeNumbersCheck
                 }
             }));
 
-            cases.Add(new TestCase("T20 找不到管线号列时明确报错", delegate
+            cases.Add(new TestCase("T20 找不到管线号列时进入人工指定列", delegate
             {
-                try
-                {
-                    PipeNumberTableParser.ParseText("a,b\n1,2\n");
-                    Assert(false, "应抛出异常");
-                }
-                catch (InvalidOperationException ex)
-                {
-                    Assert(ex.Message.IndexOf("管线号", StringComparison.Ordinal) >= 0,
-                        "异常应带管线号提示");
-                }
+                PipeNumberTable table = PipeNumberTableParser.ParseText("a,b\n1,2\n");
+                Assert(table.NeedsColumnSelection, "应标记需要人工指定列");
+                AssertEqual(2, table.ColumnCount, "候选列数");
+                AssertEqual(1, table.DataRowCount, "数据行数");
+                AssertEqual(-1, table.NumberColumnIndex, "尚未指定管线号列");
+                Assert(table.Issues.Any(issue => issue.IndexOf("手动", StringComparison.Ordinal) >= 0),
+                    "应提示手动指定");
+
+                List<PipeNumberColumnOption> options = table.GetColumnOptions();
+                AssertEqual(2, options.Count, "候选项数");
+                AssertEqual(0, options[0].ColumnIndex, "首列索引");
+                AssertEqual("a", options[0].Header, "首列表头");
+                AssertEqual("1", options[0].Samples, "首列示例");
+
+                PipeNumberTableParser.ApplyNumberColumn(table, 1);
+                Assert(!table.NeedsColumnSelection, "指定列后应结束人工状态");
+                Assert(table.NumberColumnManual, "应标记为人工指定");
+                AssertEqual(1, table.UniqueNumberCount, "指定列后的唯一号数");
+                AssertEqual("2", table.Rows[0].Number, "指定列后的管线号");
+                AssertEqual(0, table.Issues.Count, "指定列后问题应清除");
             }));
 
             cases.Add(new TestCase("T21 单列管线号表与空模型", delegate
@@ -511,12 +523,183 @@ namespace SteelSectionProbe.PipeNumbersCheck
                 AssertEqual("表格有，模型无", result.Rows[0].Comparison, "结果");
             }));
 
+            cases.Add(new TestCase("T22 Excel：多工作表选择、共享字符串与标题行", delegate
+            {
+                string path = Path.Combine(AppContext.BaseDirectory,
+                    "pipe-numbers-check-" + Guid.NewGuid().ToString("N") + ".xlsx");
+                try
+                {
+                    CreateTestXlsx(path);
+                    PipeNumberTable table = PipeNumberTableParser.ParseXlsx(path);
+                    AssertEqual("管线表", table.SheetName, "选择的工作表");
+                    AssertEqual(2, table.DataRowCount, "xlsx 数据行数");
+                    AssertEqual(1, table.NumberColumnIndex, "xlsx 管线号列");
+                    AssertEqual(0, table.SequenceColumnIndex, "xlsx 序号列");
+                    AssertEqual(2, table.QuantityColumnIndex, "xlsx 数量列");
+                    AssertEqual(2, table.UniqueNumberCount, "xlsx 唯一号数");
+                    AssertEqual("UT-001", table.Rows[0].Number, "xlsx 首行管线号");
+                    AssertEqual("UT-002", table.Rows[1].Number, "xlsx 次行管线号");
+                    AssertEqual("1", table.Cell(table.Rows[0], 2), "xlsx 数量");
+                    AssertEqual(Path.GetFileName(path), table.FileName, "xlsx 文件名");
+                }
+                finally
+                {
+                    if (File.Exists(path)) File.Delete(path);
+                }
+            }));
+
+            cases.Add(new TestCase("T23 无表头/未知表头时按样值自动找列", delegate
+            {
+                PipeNumberTable unknownHeader = PipeNumberTableParser.ParseText(
+                    "代号,数量\nABC-001,1\nABC-002,2\n");
+                Assert(!unknownHeader.NeedsColumnSelection, "未知表头应能按样值自动定位");
+                AssertEqual(0, unknownHeader.NumberColumnIndex, "未知表头的管线号列");
+                AssertEqual("代号", unknownHeader.Headers[0], "保留原表头");
+                AssertEqual(1, unknownHeader.QuantityColumnIndex, "数量列");
+                AssertEqual(2, unknownHeader.UniqueNumberCount, "未知表头唯一号数");
+
+                PipeNumberTable headerless = PipeNumberTableParser.ParseText(
+                    "ABC-001\nABC-002\n");
+                Assert(!headerless.NeedsColumnSelection, "无表头应能按样值自动定位");
+                AssertEqual(0, headerless.NumberColumnIndex, "无表头管线号列");
+                AssertEqual(2, headerless.DataRowCount, "无表头数据行数");
+                AssertEqual("列1", headerless.Headers[0], "无表头合成列名");
+
+                PipeNumberTable titled = PipeNumberTableParser.ParseText(
+                    "管线号统计\nPIPE\nABC-001\nABC-002\n");
+                Assert(!titled.NeedsColumnSelection, "单列标题行+未知表头应定位");
+                AssertEqual(1, titled.HeaderRowIndex, "跳过标题行后取未知表头行");
+                AssertEqual("PIPE", titled.Headers[0], "保留未知表头");
+                AssertEqual(2, titled.DataRowCount, "标题行和表头行不作为数据");
+                AssertEqual("ABC-001", titled.Rows[0].Number, "单列首个数据");
+            }));
+
+            cases.Add(new TestCase("T24 统计：进度、净差、匹配率与系列分组", delegate
+            {
+                var model = new PipeNumberQueryResult();
+                model.Rows.Add(ModelRow("4008-HV-CWR-0014", "活动模型", "", "Plant.dgn", 0, 2));
+                model.Rows.Add(ModelRow("4008-HV-CWR-0016", "活动模型", "", "Plant.dgn", 0, 3));
+                model.Rows.Add(ModelRow("4008-HV-CWS-0001", "参考文件", "A.dgn", "Default", 1, 1));
+                model.Rows.Add(ModelRow("MODEL-EXTRA-001", "活动模型", "", "Plant.dgn", 0, 4));
+
+                PipeNumberTable table = PipeNumberTableParser.ParseText(
+                    "管线号\n4008-HV-CWR-0014\n4008-HV-CWR-0016\n"
+                    + "4008-HV-CWS-0001\n4008-HV-CWR-0020\n4008-HV-CWR-0021\n");
+                PipeNumberComparisonResult result = PipeNumberComparisonService.Compare(model, table);
+                PipeComparisonStatistics stats = PipeNumberComparisonStatistics.Build(result);
+
+                AssertEqual(5, stats.TableCount, "表格数");
+                AssertEqual(4, stats.ModelCount, "模型数");
+                AssertEqual(3, stats.BothCount, "匹配数");
+                AssertEqual(1, stats.ModelOnlyCount, "模型多数");
+                AssertEqual(2, stats.TableOnlyCount, "表格多数");
+                AssertEqual(-1, stats.NetDifference, "模型相对表格净差");
+                AssertEqual(60.0, Math.Round(stats.MatchRate, 1), "表格覆盖率");
+                AssertEqual(75.0, Math.Round(stats.ModelMatchRate, 1), "模型匹配率");
+                Assert(stats.Metrics.Any(item => item.Metric == "模型相对表格净差"
+                    && item.Value == "-1"), "净差指标");
+                Assert(stats.Metrics.Any(item => item.Metric == "匹配率（匹配/表格）"
+                    && item.Value == "60.0%"), "匹配率指标");
+
+                AssertEqual(3, stats.Series.Count, "系列数");
+                AssertEqual("4008-HV-CWR", stats.Series[0].Series, "缺口最大的系列排第一");
+                AssertEqual(4, stats.Series[0].TableCount, "CWR 表格数");
+                AssertEqual(2, stats.Series[0].ModelCount, "CWR 模型数");
+                AssertEqual(2, stats.Series[0].BothCount, "CWR 匹配数");
+                AssertEqual(2, stats.Series[0].TableOnlyCount, "CWR 表格多数");
+                AssertEqual("50.0%", stats.Series[0].MatchRateText, "CWR 匹配率");
+                AssertEqual("表格还差 2 条", stats.Series[0].GapText, "CWR 缺口说明");
+                PipeComparisonSeriesStat extra = stats.Series.First(
+                    item => item.Series == "MODEL-EXTRA-001");
+                AssertEqual(1, extra.ModelOnlyCount, "模型独有系列");
+                AssertEqual(0, extra.TableCount, "模型独有系列表格数");
+                AssertEqual("—", extra.MatchRateText, "无表格时匹配率");
+                AssertEqual("模型多出 1 条", extra.GapText, "模型独有缺口说明");
+                PipeComparisonSeriesStat aligned = stats.Series.First(
+                    item => item.Series == "4008-HV-CWS");
+                AssertEqual("已对齐", aligned.GapText, "对齐系列说明");
+            }));
+
             return cases;
         }
 
         private static PipeNumberQueryResult Collect(PipeNumberSource root)
         {
             return new PipeNumberCollector().Build(new List<PipeNumberSource> { root });
+        }
+
+        private static void CreateTestXlsx(string path)
+        {
+            using (FileStream file = File.Create(path))
+            using (var zip = new ZipArchive(file, ZipArchiveMode.Create))
+            {
+                AddZipEntry(zip, "[Content_Types].xml",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                    + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                    + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                    + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                    + "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
+                    + "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"
+                    + "<Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"
+                    + "<Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/>"
+                    + "</Types>");
+                AddZipEntry(zip, "_rels/.rels",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                    + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                    + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>"
+                    + "</Relationships>");
+                AddZipEntry(zip, "xl/workbook.xml",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                    + "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" "
+                    + "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
+                    + "<sheets>"
+                    + "<sheet name=\"说明\" sheetId=\"1\" r:id=\"rId1\"/>"
+                    + "<sheet name=\"管线表\" sheetId=\"2\" r:id=\"rId2\"/>"
+                    + "</sheets></workbook>");
+                AddZipEntry(zip, "xl/_rels/workbook.xml.rels",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                    + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                    + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>"
+                    + "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/>"
+                    + "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\"/>"
+                    + "</Relationships>");
+                AddZipEntry(zip, "xl/sharedStrings.xml",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                    + "<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" count=\"10\" uniqueCount=\"10\">"
+                    + "<si><t>说明</t></si>"
+                    + "<si><t>这是一份测试工作簿</t></si>"
+                    + "<si><t>管线号统计</t></si>"
+                    + "<si><t>序号</t></si>"
+                    + "<si><t>管线号</t></si>"
+                    + "<si><t>数量</t></si>"
+                    + "<si><t>1</t></si>"
+                    + "<si><t>UT-001</t></si>"
+                    + "<si><t>2</t></si>"
+                    + "<si><t>UT-002</t></si>"
+                    + "</sst>");
+                AddZipEntry(zip, "xl/worksheets/sheet1.xml",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                    + "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>"
+                    + "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row>"
+                    + "<row r=\"2\"><c r=\"A2\" t=\"s\"><v>1</v></c></row>"
+                    + "</sheetData></worksheet>");
+                AddZipEntry(zip, "xl/worksheets/sheet2.xml",
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                    + "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>"
+                    + "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>2</v></c></row>"
+                    + "<row r=\"2\"><c r=\"A2\" t=\"s\"><v>3</v></c><c r=\"B2\" t=\"s\"><v>4</v></c><c r=\"C2\" t=\"s\"><v>5</v></c></row>"
+                    + "<row r=\"3\"><c r=\"A3\" t=\"s\"><v>6</v></c><c r=\"B3\" t=\"s\"><v>7</v></c><c r=\"C3\" t=\"s\"><v>6</v></c></row>"
+                    + "<row r=\"4\"><c r=\"A4\" t=\"s\"><v>8</v></c><c r=\"B4\" t=\"s\"><v>9</v></c><c r=\"C4\" t=\"s\"><v>8</v></c></row>"
+                    + "</sheetData></worksheet>");
+            }
+        }
+
+        private static void AddZipEntry(ZipArchive zip, string name, string content)
+        {
+            ZipArchiveEntry entry = zip.CreateEntry(name);
+            using (Stream stream = entry.Open())
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                writer.Write(content);
         }
 
         private static PipeNumberSource Source(string fileName, string modelName,

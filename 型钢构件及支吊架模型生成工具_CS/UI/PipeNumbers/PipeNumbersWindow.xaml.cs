@@ -14,7 +14,7 @@ using Microsoft.Win32;
 namespace SteelSectionProbe.PipeNumbers
 {
     /// <summary>
-    /// 管道号清单模态窗：模型管线清单、来源筛选，以及和外部管线表的对比。
+    /// 管道号清单模态窗：模型管线清单、管线表对比、统计和复制。
     /// <para>
     /// Owner 设为 MicroStation 主窗口；扫描在 Loaded 后的 Dispatcher 回调用主线程执行，
     /// 因为 EC 实例只能在入口线程的遍历作用域里访问，不能丢到 Task.Run。
@@ -32,12 +32,13 @@ namespace SteelSectionProbe.PipeNumbers
         private string tableError;
         private bool loaded;
         private bool refreshing;
+        private DataGrid copyMenuGrid;
 
         internal PipeNumbersWindow()
         {
             InitializeComponent();
-            if (SearchHint != null) SearchHint.Visibility = Visibility.Visible;
             UpdateFilterControls();
+            UpdateStatisticsTab();
         }
 
         internal static void ShowModal()
@@ -85,10 +86,7 @@ namespace SteelSectionProbe.PipeNumbers
 
         private void Search_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (SearchHint != null)
-                SearchHint.Visibility = string.IsNullOrEmpty(SearchBox.Text)
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
+            UpdateSearchHint();
             ApplyModelFilter();
             ApplyComparisonFilter();
             UpdateStatusText();
@@ -114,6 +112,7 @@ namespace SteelSectionProbe.PipeNumbers
             if (e.AddedItems == null || e.AddedItems.Count == 0
                 || !(e.AddedItems[0] is TabItem)) return;
             UpdateFilterControls();
+            if (ViewTabs.SelectedIndex == 2) UpdateStatisticsTab();
             UpdateStatusText();
         }
 
@@ -121,49 +120,89 @@ namespace SteelSectionProbe.PipeNumbers
         {
             if (result == null)
             {
-                if (StatusText != null) StatusText.Text = "请先刷新模型管线，再载入管线表。";
+                SetStatus("请先刷新模型管线，再载入管线表。");
                 return;
             }
 
             var dialog = new OpenFileDialog
             {
                 Title = "载入管线号台账",
-                Filter = "管线表 CSV (*.csv;*.txt)|*.csv;*.txt|所有文件 (*.*)|*.*",
-                DefaultExt = ".csv",
+                Filter = "管线表 (*.xlsx;*.xlsm;*.csv;*.txt)|*.xlsx;*.xlsm;*.csv;*.txt"
+                    + "|Excel 工作簿 (*.xlsx;*.xlsm)|*.xlsx;*.xlsm"
+                    + "|CSV 管线表 (*.csv;*.txt)|*.csv;*.txt|所有文件 (*.*)|*.*",
+                DefaultExt = ".xlsx",
                 CheckFileExists = true,
                 Multiselect = false
             };
             if (dialog.ShowDialog(this) != true) return;
 
+            PipeNumberTable table;
             try
             {
                 Mouse.OverrideCursor = Cursors.Wait;
-                PipeNumberTable table = PipeNumberTableParser.ParseCsv(dialog.FileName);
+                table = PipeNumberTableParser.ParseFile(dialog.FileName);
+            }
+            catch (Exception ex)
+            {
+                Mouse.OverrideCursor = null;
+                ClearComparison("载入管线表失败：" + ex.Message);
+                return;
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+            }
+
+            if (table == null || table.ColumnCount == 0)
+            {
+                string message = table != null && table.Issues != null && table.Issues.Count > 0
+                    ? table.Issues[0]
+                    : "表格为空或没有可用的列。";
+                ClearComparison("载入管线表失败：" + message);
+                return;
+            }
+
+            if (table.NeedsColumnSelection)
+            {
+                if (table.GetColumnOptions().Count == 0)
+                {
+                    ClearComparison("表格中没有可选的列，无法指定管线号列。");
+                    return;
+                }
+                string prompt = "未能自动识别管线号列";
+                if (!string.IsNullOrEmpty(table.SheetName))
+                    prompt += "（工作表：" + table.SheetName + "）";
+                prompt += "。请选择包含管线号的列；右侧示例值可以帮助判断。";
+                int? selected = PipeNumberColumnPickerWindow.Pick(this, table,
+                    prompt,
+                    table.NumberColumnIndex);
+                if (!selected.HasValue)
+                {
+                    SetStatus("未选择管线号列，已取消载入。");
+                    return;
+                }
+                PipeNumberTableParser.ApplyNumberColumn(table, selected.Value);
+            }
+
+            if (ComparisonFilterBox != null) ComparisonFilterBox.SelectedIndex = 0;
+            try
+            {
+                Mouse.OverrideCursor = Cursors.Wait;
                 currentTable = table;
                 tableError = null;
-                comparison = PipeNumberComparisonService.Compare(result, table);
-                allComparisonRows.Clear();
-                allComparisonRows.AddRange(comparison.Rows);
-                if (ComparisonFilterBox != null) ComparisonFilterBox.SelectedIndex = 0;
+                RebuildComparison();
                 UpdateComparisonInfo();
                 UpdateFilterControls();
                 ShowIssues();
                 ApplyComparisonFilter();
+                UpdateStatisticsTab();
                 if (ViewTabs != null) ViewTabs.SelectedIndex = 1;
                 UpdateFilterControls();
                 UpdateStatusText();
             }
             catch (Exception ex)
             {
-                currentTable = null;
-                comparison = null;
-                allComparisonRows.Clear();
-                tableError = "载入管线表失败：" + ex.Message;
-                UpdateComparisonInfo();
-                UpdateFilterControls();
-                ShowIssues();
-                ApplyComparisonFilter();
-                UpdateStatusText();
+                ClearComparison("载入管线表失败：" + ex.Message);
             }
             finally
             {
@@ -171,11 +210,52 @@ namespace SteelSectionProbe.PipeNumbers
             }
         }
 
+        private void PickColumn_Click(object sender, RoutedEventArgs e)
+        {
+            if (currentTable == null)
+            {
+                SetStatus("请先载入管线表。");
+                return;
+            }
+            if (currentTable.GetColumnOptions().Count == 0)
+            {
+                SetStatus("表格中没有可选的列，无法指定管线号列。");
+                return;
+            }
+            string manualPrompt = "请选择管线号所在列。当前列会预先选中。";
+            if (!string.IsNullOrEmpty(currentTable.SheetName))
+                manualPrompt = "工作表：" + currentTable.SheetName
+                    + "。请选择管线号所在列，当前列会预先选中。";
+            int? selected = PipeNumberColumnPickerWindow.Pick(this, currentTable,
+                manualPrompt,
+                currentTable.NumberColumnIndex);
+            if (!selected.HasValue) return;
+            if (!currentTable.NeedsColumnSelection
+                && selected.Value == currentTable.NumberColumnIndex) return;
+
+            try
+            {
+                PipeNumberTableParser.ApplyNumberColumn(currentTable, selected.Value);
+                RebuildComparison();
+                UpdateComparisonInfo();
+                UpdateFilterControls();
+                ShowIssues();
+                ApplyComparisonFilter();
+                UpdateStatisticsTab();
+                UpdateStatusText();
+                SetStatus("管线号列已改为：" + ColumnLabel(currentTable));
+            }
+            catch (Exception ex)
+            {
+                SetStatus("指定管线号列失败：" + ex.Message);
+            }
+        }
+
         private void Export_Click(object sender, RoutedEventArgs e)
         {
             if (comparison == null)
             {
-                if (StatusText != null) StatusText.Text = "没有可导出的对比结果。";
+                SetStatus("没有可导出的对比结果。");
                 return;
             }
 
@@ -194,17 +274,13 @@ namespace SteelSectionProbe.PipeNumbers
             {
                 Mouse.OverrideCursor = Cursors.Wait;
                 PipeNumberComparisonExporter.WriteExcel(dialog.FileName, comparison);
-                if (StatusText != null)
-                {
-                    StatusText.Text = "对比结果已导出：" + dialog.FileName;
-                    StatusText.ToolTip = dialog.FileName;
-                }
+                SetStatus("对比结果已导出：" + dialog.FileName);
                 MessageBox.Show(this, "对比结果已导出：\n" + dialog.FileName,
                     "导出对比结果", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                if (StatusText != null) StatusText.Text = "导出失败：" + ex.Message;
+                SetStatus("导出失败：" + ex.Message);
                 MessageBox.Show(this, "导出对比结果失败：" + ex.Message,
                     "导出对比结果", MessageBoxButton.OK, MessageBoxImage.Error);
             }
@@ -237,24 +313,14 @@ namespace SteelSectionProbe.PipeNumbers
                 scanError = null;
                 allRows.Clear();
                 allRows.AddRange(result.Rows);
-                if (currentTable != null)
-                {
-                    comparison = PipeNumberComparisonService.Compare(result, currentTable);
-                    allComparisonRows.Clear();
-                    allComparisonRows.AddRange(comparison.Rows);
-                }
-                else
-                {
-                    comparison = null;
-                    allComparisonRows.Clear();
-                }
-
+                RebuildComparison();
                 UpdateSummary();
                 UpdateComparisonInfo();
                 UpdateFilterControls();
                 ShowIssues();
                 ApplyModelFilter();
                 ApplyComparisonFilter();
+                UpdateStatisticsTab();
                 UpdateStatusText();
             }
             catch (Exception ex)
@@ -270,6 +336,7 @@ namespace SteelSectionProbe.PipeNumbers
                 ShowIssues();
                 ApplyModelFilter();
                 ApplyComparisonFilter();
+                UpdateStatisticsTab();
                 UpdateStatusText();
             }
             finally
@@ -278,6 +345,35 @@ namespace SteelSectionProbe.PipeNumbers
                 if (RefreshButton != null) RefreshButton.IsEnabled = true;
                 refreshing = false;
             }
+        }
+
+        private void RebuildComparison()
+        {
+            if (result != null && currentTable != null)
+            {
+                comparison = PipeNumberComparisonService.Compare(result, currentTable);
+                allComparisonRows.Clear();
+                allComparisonRows.AddRange(comparison.Rows);
+            }
+            else
+            {
+                comparison = null;
+                allComparisonRows.Clear();
+            }
+        }
+
+        private void ClearComparison(string message)
+        {
+            currentTable = null;
+            comparison = null;
+            allComparisonRows.Clear();
+            tableError = message;
+            UpdateComparisonInfo();
+            UpdateFilterControls();
+            ShowIssues();
+            ApplyComparisonFilter();
+            UpdateStatisticsTab();
+            UpdateStatusText();
         }
 
         private void UpdateSummary()
@@ -313,7 +409,7 @@ namespace SteelSectionProbe.PipeNumbers
             }
             if (currentTable == null)
             {
-                TableInfoText.Text = "未载入管线表。点击“载入管线表…”选择 CSV 文件。";
+                TableInfoText.Text = "未载入管线表。点击“载入管线表…”选择 CSV / Excel 文件。";
                 TableInfoText.Foreground = (Brush)FindResource("MutedBrush");
                 TableInfoText.ToolTip = null;
                 return;
@@ -333,8 +429,11 @@ namespace SteelSectionProbe.PipeNumbers
                 return;
             }
 
-            string info = (currentTable.FileName ?? "") + " · 表格 "
-                + comparison.TableUniqueNumberCount.ToString(CultureInfo.InvariantCulture)
+            string label = currentTable.FileName ?? "";
+            if (!string.IsNullOrEmpty(currentTable.SheetName))
+                label += "（" + currentTable.SheetName + "）";
+            string info = label + " · 列：" + ColumnLabel(currentTable)
+                + " · 表格 " + comparison.TableUniqueNumberCount.ToString(CultureInfo.InvariantCulture)
                 + " 个号 · 匹配 " + comparison.BothCount.ToString(CultureInfo.InvariantCulture)
                 + " · 模型有表格无 " + comparison.ModelOnlyCount.ToString(CultureInfo.InvariantCulture)
                 + " · 表格有模型无 " + comparison.TableOnlyCount.ToString(CultureInfo.InvariantCulture);
@@ -348,15 +447,33 @@ namespace SteelSectionProbe.PipeNumbers
 
         private void UpdateFilterControls()
         {
-            bool comparisonTab = ViewTabs != null && ViewTabs.SelectedIndex == 1;
+            int tabIndex = ViewTabs == null ? 0 : ViewTabs.SelectedIndex;
+            bool modelTab = tabIndex == 0;
+            bool comparisonTab = tabIndex == 1;
+            bool statsTab = tabIndex == 2;
+
             if (SourceFilterBox != null)
-                SourceFilterBox.Visibility = comparisonTab ? Visibility.Collapsed : Visibility.Visible;
+                SourceFilterBox.Visibility = modelTab ? Visibility.Visible : Visibility.Collapsed;
             if (ComparisonFilterBox != null)
             {
                 ComparisonFilterBox.Visibility = comparisonTab ? Visibility.Visible : Visibility.Collapsed;
                 ComparisonFilterBox.IsEnabled = comparison != null;
             }
+            if (SearchBox != null)
+                SearchBox.Visibility = statsTab ? Visibility.Collapsed : Visibility.Visible;
+            if (StatsScopeText != null)
+                StatsScopeText.Visibility = statsTab ? Visibility.Visible : Visibility.Collapsed;
+            if (PickColumnButton != null) PickColumnButton.IsEnabled = currentTable != null;
             if (ExportButton != null) ExportButton.IsEnabled = comparison != null;
+            UpdateSearchHint();
+        }
+
+        private void UpdateSearchHint()
+        {
+            if (SearchHint == null) return;
+            bool statsTab = ViewTabs != null && ViewTabs.SelectedIndex == 2;
+            bool show = !statsTab && SearchBox != null && string.IsNullOrEmpty(SearchBox.Text);
+            SearchHint.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void ApplyModelFilter()
@@ -463,14 +580,236 @@ namespace SteelSectionProbe.PipeNumbers
             }
         }
 
+        private void UpdateStatisticsTab()
+        {
+            if (StatsContent == null || StatsEmptyText == null) return;
+            if (comparison == null)
+            {
+                StatsContent.Visibility = Visibility.Collapsed;
+                StatsEmptyText.Visibility = Visibility.Visible;
+                if (!string.IsNullOrEmpty(tableError))
+                    StatsEmptyText.Text = "管线表未成功载入，请查看上方提示。";
+                else if (!string.IsNullOrEmpty(scanError))
+                    StatsEmptyText.Text = "模型读取失败，无法生成统计。";
+                else
+                    StatsEmptyText.Text = "载入管线表后显示进度统计。";
+                return;
+            }
+
+            PipeComparisonStatistics stats = PipeNumberComparisonStatistics.Build(comparison);
+            StatsTableCountText.Text = stats.TableCount.ToString(CultureInfo.InvariantCulture);
+            StatsModelCountText.Text = stats.ModelCount.ToString(CultureInfo.InvariantCulture);
+            StatsBothCountText.Text = stats.BothCount.ToString(CultureInfo.InvariantCulture);
+            StatsTableOnlyCountText.Text = stats.TableOnlyCount.ToString(CultureInfo.InvariantCulture);
+            StatsModelOnlyCountText.Text = stats.ModelOnlyCount.ToString(CultureInfo.InvariantCulture);
+            MetricsGrid.ItemsSource = stats.Metrics;
+            SeriesGrid.ItemsSource = stats.Series;
+            BuildProgressBars(stats);
+            BuildSeriesGapChart(stats);
+            StatsRateText.Text = "匹配率（匹配/表格）" + FormatPercent(stats.MatchRate)
+                + " · 模型匹配率（匹配/模型）" + FormatPercent(stats.ModelMatchRate)
+                + " · 净差 " + FormatSigned(stats.NetDifference) + " 条";
+            StatsContent.Visibility = Visibility.Visible;
+            StatsEmptyText.Visibility = Visibility.Collapsed;
+        }
+
+        private void BuildProgressBars(PipeComparisonStatistics stats)
+        {
+            ProgressBarsPanel.Children.Clear();
+            Brush matchBrush = FindResource("MatchChartBrush") as Brush;
+            Brush tableOnlyBrush = FindResource("TableOnlyChartBrush") as Brush;
+            Brush modelOnlyBrush = FindResource("ModelOnlyChartBrush") as Brush;
+            Brush trackBrush = FindResource("TrackChartBrush") as Brush;
+            ProgressBarsPanel.Children.Add(CreateProgressBar(
+                "表格进度（" + stats.TableCount.ToString(CultureInfo.InvariantCulture) + "）",
+                stats.BothCount, stats.TableOnlyCount, "待补", matchBrush, tableOnlyBrush, trackBrush));
+            ProgressBarsPanel.Children.Add(CreateProgressBar(
+                "模型构成（" + stats.ModelCount.ToString(CultureInfo.InvariantCulture) + "）",
+                stats.BothCount, stats.ModelOnlyCount, "多出", matchBrush, modelOnlyBrush, trackBrush));
+        }
+
+        private StackPanel CreateProgressBar(string title, int matched, int other,
+            string otherLabel, Brush matchBrush, Brush otherBrush, Brush trackBrush)
+        {
+            var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+            var header = new Grid();
+            header.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var titleText = new TextBlock
+            {
+                Text = title,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = (Brush)FindResource("InkBrush")
+            };
+            var countText = new TextBlock
+            {
+                Text = "匹配 " + matched.ToString(CultureInfo.InvariantCulture)
+                    + " · " + otherLabel + " " + other.ToString(CultureInfo.InvariantCulture),
+                FontSize = 11,
+                Foreground = (Brush)FindResource("MutedBrush"),
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            Grid.SetColumn(countText, 1);
+            header.Children.Add(titleText);
+            header.Children.Add(countText);
+            panel.Children.Add(header);
+
+            var bar = new Grid
+            {
+                Height = 18,
+                Margin = new Thickness(0, 5, 0, 0),
+                Background = trackBrush
+            };
+            if (matched + other > 0)
+            {
+                if (matched > 0 && other > 0)
+                {
+                    bar.ColumnDefinitions.Add(new ColumnDefinition
+                    {
+                        Width = new GridLength(matched, GridUnitType.Star)
+                    });
+                    bar.ColumnDefinitions.Add(new ColumnDefinition
+                    {
+                        Width = new GridLength(other, GridUnitType.Star)
+                    });
+                    var matchedBorder = new Border
+                    {
+                        Background = matchBrush,
+                        Margin = new Thickness(0, 0, 1, 0)
+                    };
+                    Grid.SetColumn(matchedBorder, 0);
+                    var otherBorder = new Border { Background = otherBrush };
+                    Grid.SetColumn(otherBorder, 1);
+                    bar.Children.Add(matchedBorder);
+                    bar.Children.Add(otherBorder);
+                }
+                else if (matched > 0)
+                {
+                    bar.Children.Add(new Border { Background = matchBrush });
+                }
+                else
+                {
+                    bar.Children.Add(new Border { Background = otherBrush });
+                }
+            }
+            panel.Children.Add(bar);
+            return panel;
+        }
+
+        private void BuildSeriesGapChart(PipeComparisonStatistics stats)
+        {
+            SeriesGapPanel.Children.Clear();
+            var gaps = new List<PipeComparisonSeriesStat>();
+            foreach (PipeComparisonSeriesStat series in stats.Series)
+                if (series.TableOnlyCount > 0) gaps.Add(series);
+            if (gaps.Count == 0)
+            {
+                SeriesGapPanel.Children.Add(new TextBlock
+                {
+                    Text = "没有待补缺口，表格中的管线号在模型中都已找到。",
+                    FontSize = 12,
+                    Foreground = (Brush)FindResource("MutedBrush")
+                });
+                return;
+            }
+
+            int maximum = gaps[0].TableOnlyCount;
+            int show = Math.Min(8, gaps.Count);
+            Brush barBrush = FindResource("TableOnlyChartBrush") as Brush;
+            Brush trackBrush = FindResource("TrackChartBrush") as Brush;
+            for (int index = 0; index < show; index++)
+            {
+                PipeComparisonSeriesStat series = gaps[index];
+                var row = new Grid { Margin = new Thickness(0, 0, 0, 7) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+                row.ColumnDefinitions.Add(new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Star)
+                });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var label = new TextBlock
+                {
+                    Text = series.Series,
+                    FontSize = 12,
+                    Foreground = (Brush)FindResource("InkBrush"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    ToolTip = series.Series
+                };
+                var bar = new Grid
+                {
+                    Height = 14,
+                    Margin = new Thickness(8, 0, 8, 0),
+                    Background = trackBrush,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                bar.ColumnDefinitions.Add(new ColumnDefinition
+                {
+                    Width = new GridLength(series.TableOnlyCount, GridUnitType.Star)
+                });
+                int remainder = maximum - series.TableOnlyCount;
+                if (remainder > 0)
+                {
+                    bar.ColumnDefinitions.Add(new ColumnDefinition
+                    {
+                        Width = new GridLength(remainder, GridUnitType.Star)
+                    });
+                }
+                bar.Children.Add(new Border { Background = barBrush });
+                var count = new TextBlock
+                {
+                    Text = series.TableOnlyCount.ToString(CultureInfo.InvariantCulture) + " 条",
+                    FontSize = 11,
+                    Foreground = (Brush)FindResource("MutedBrush"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Right
+                };
+                Grid.SetColumn(bar, 1);
+                Grid.SetColumn(count, 2);
+                row.Children.Add(label);
+                row.Children.Add(bar);
+                row.Children.Add(count);
+                SeriesGapPanel.Children.Add(row);
+            }
+        }
+
         private void UpdateStatusText()
         {
             if (StatusText == null) return;
             string query = SearchBox == null ? "" : (SearchBox.Text ?? "").Trim();
             int issueCount = CountIssues();
-            bool comparisonTab = ViewTabs != null && ViewTabs.SelectedIndex == 1;
+            int tabIndex = ViewTabs == null ? 0 : ViewTabs.SelectedIndex;
 
-            if (comparisonTab)
+            if (tabIndex == 2)
+            {
+                if (comparison == null)
+                {
+                    StatusText.Text = !string.IsNullOrEmpty(scanError)
+                        ? "读取失败：" + scanError
+                        : "统计：尚未生成结果";
+                    StatusText.ToolTip = StatusText.Text;
+                    return;
+                }
+                PipeComparisonStatistics stats = PipeNumberComparisonStatistics.Build(comparison);
+                string statsInfo = "统计：表格 "
+                    + stats.TableCount.ToString(CultureInfo.InvariantCulture)
+                    + " · 模型 " + stats.ModelCount.ToString(CultureInfo.InvariantCulture)
+                    + " · 匹配 " + stats.BothCount.ToString(CultureInfo.InvariantCulture)
+                    + " · 模型待补 " + stats.TableOnlyCount.ToString(CultureInfo.InvariantCulture)
+                    + " · 模型多出 " + stats.ModelOnlyCount.ToString(CultureInfo.InvariantCulture)
+                    + " · 匹配率 " + FormatPercent(stats.MatchRate);
+                if (issueCount > 0)
+                    statsInfo += " · 问题 " + issueCount.ToString(CultureInfo.InvariantCulture) + " 条";
+                StatusText.Text = statsInfo;
+                StatusText.ToolTip = statsInfo;
+                return;
+            }
+
+            if (tabIndex == 1)
             {
                 if (comparison == null)
                 {
@@ -485,7 +824,9 @@ namespace SteelSectionProbe.PipeNumbers
                     : ComparisonGrid.Items.Count;
                 string info = "对比：显示 " + shown.ToString(CultureInfo.InvariantCulture)
                     + " / " + allComparisonRows.Count.ToString(CultureInfo.InvariantCulture) + " 条";
-                int comparisonFilter = ComparisonFilterBox == null ? 0 : ComparisonFilterBox.SelectedIndex;
+                int comparisonFilter = ComparisonFilterBox == null
+                    ? 0
+                    : ComparisonFilterBox.SelectedIndex;
                 if (comparisonFilter == 1) info += " · 仅模型有，表格无";
                 else if (comparisonFilter == 2) info += " · 仅表格有，模型无";
                 else if (comparisonFilter == 3) info += " · 仅匹配";
@@ -515,6 +856,146 @@ namespace SteelSectionProbe.PipeNumbers
             if (!string.IsNullOrEmpty(scanError)) modelInfo = "读取失败：" + scanError;
             StatusText.Text = modelInfo;
             StatusText.ToolTip = modelInfo;
+        }
+
+        private static string FormatPercent(double value)
+        {
+            return value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
+        }
+
+        private static string FormatSigned(int value)
+        {
+            return (value > 0 ? "+" : "") + value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string ColumnLabel(PipeNumberTable table)
+        {
+            if (table == null || table.NumberColumnIndex < 0
+                || table.NumberColumnIndex >= table.Headers.Count) return "未指定";
+            string header = (table.Headers[table.NumberColumnIndex] ?? "").Trim();
+            string label = header.Length == 0
+                ? "第 " + (table.NumberColumnIndex + 1).ToString(CultureInfo.InvariantCulture) + " 列"
+                : header;
+            if (table.NumberColumnManual) label += "（人工指定）";
+            return label;
+        }
+
+        private void Grid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            var grid = sender as DataGrid;
+            if (grid == null) return;
+            copyMenuGrid = grid;
+            DataGridRow row = ItemsControl.ContainerFromElement(grid,
+                e.OriginalSource as DependencyObject) as DataGridRow;
+            if (row == null) return;
+            grid.SelectedItem = row.Item;
+            row.IsSelected = true;
+            row.Focus();
+        }
+
+        private void Grid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            copyMenuGrid = sender as DataGrid;
+        }
+
+        private void Grid_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.C) return;
+            if ((Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control) return;
+            copyMenuGrid = sender as DataGrid;
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
+                CopyVisibleNumbers();
+            else
+                CopyCurrentNumber();
+            e.Handled = true;
+        }
+
+        private void CopyCurrentNumber_Click(object sender, RoutedEventArgs e)
+        {
+            CopyCurrentNumber();
+        }
+
+        private void CopyVisibleNumbers_Click(object sender, RoutedEventArgs e)
+        {
+            CopyVisibleNumbers();
+        }
+
+        private void CopyCurrentNumber()
+        {
+            if (copyMenuGrid == null || copyMenuGrid.SelectedItem == null)
+            {
+                SetStatus("请先选择一行。");
+                return;
+            }
+            string number = NumberOf(copyMenuGrid.SelectedItem);
+            if (string.IsNullOrEmpty(number))
+            {
+                SetStatus("当前行没有可复制的管线号。");
+                return;
+            }
+            CopyToClipboard(number, "已复制管线号：" + number);
+        }
+
+        private void CopyVisibleNumbers()
+        {
+            if (copyMenuGrid == null) return;
+            var numbers = new List<string>();
+            foreach (object item in copyMenuGrid.Items)
+            {
+                string number = NumberOf(item);
+                if (!string.IsNullOrEmpty(number)) numbers.Add(number);
+            }
+            if (numbers.Count == 0)
+            {
+                SetStatus("当前没有可复制的管线号。");
+                return;
+            }
+            CopyToClipboard(string.Join(Environment.NewLine, numbers.ToArray()),
+                "已复制可见管线号 " + numbers.Count.ToString(CultureInfo.InvariantCulture) + " 条。");
+        }
+
+        private void CopyToClipboard(string text, string successMessage)
+        {
+            try
+            {
+                Clipboard.SetText(text);
+            }
+            catch
+            {
+                try
+                {
+                    Clipboard.SetDataObject(text, true);
+                }
+                catch (Exception ex)
+                {
+                    SetStatus("复制失败：" + ex.Message);
+                    return;
+                }
+            }
+            SetStatus(successMessage);
+        }
+
+        private static string NumberOf(object item)
+        {
+            var modelRow = item as PipeNumberRow;
+            if (modelRow != null)
+            {
+                if (modelRow.IsUnnumbered) return null;
+                return string.IsNullOrWhiteSpace(modelRow.Number) ? null : modelRow.Number.Trim();
+            }
+            var comparisonRow = item as PipeNumberComparisonRow;
+            if (comparisonRow != null)
+                return string.IsNullOrWhiteSpace(comparisonRow.Number)
+                    ? null
+                    : comparisonRow.Number.Trim();
+            return null;
+        }
+
+        private void SetStatus(string text)
+        {
+            if (StatusText == null) return;
+            StatusText.Text = text;
+            StatusText.ToolTip = text;
         }
 
         private int CountIssues()

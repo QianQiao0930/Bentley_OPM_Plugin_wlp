@@ -85,24 +85,40 @@
                 <Setter Property="RowStyle" Value="{StaticResource ComparisonRowStyle}"/>
                 <Setter Property="AlternatingRowBackground" Value="White"/>
             </Style>
+            <SolidColorBrush x:Key="MatchChartBrush" Color="#3AA76D"/>
+            <SolidColorBrush x:Key="TableOnlyChartBrush" Color="#3B82F6"/>
+            <SolidColorBrush x:Key="ModelOnlyChartBrush" Color="#E08A2E"/>
+            <SolidColorBrush x:Key="TrackChartBrush" Color="#EDF1F6"/>
+            <Style x:Key="StatsGridStyle" TargetType="DataGrid" BasedOn="{StaticResource PipeGridStyle}">
+                <Setter Property="RowHeight" Value="28"/>
+                <Setter Property="FontSize" Value="11.5"/>
+            </Style>
             <Style x:Key="PipeTabStyle" TargetType="TabItem">
-                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="FontSize" Value="13"/>
                 <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-                <Setter Property="Padding" Value="14,7"/>
-                <Setter Property="Margin" Value="0,0,6,0"/>
+                <Setter Property="Padding" Value="18,10"/>
+                <Setter Property="Margin" Value="0,0,2,0"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="TabItem">
-                            <Border x:Name="TabBorder" Background="White"
-                                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                                    CornerRadius="5" Padding="{TemplateBinding Padding}">
-                                <ContentPresenter ContentSource="Header"/>
-                            </Border>
+                            <Grid Background="Transparent">
+                                <Border x:Name="HoverBackground" Background="Transparent"
+                                        CornerRadius="4,4,0,0"/>
+                                <ContentPresenter ContentSource="Header"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border x:Name="SelectionIndicator" Height="3"
+                                        VerticalAlignment="Bottom" Background="Transparent"
+                                        CornerRadius="1.5"/>
+                            </Grid>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsSelected" Value="True">
-                                    <Setter TargetName="TabBorder" Property="Background" Value="#EAF2FF"/>
-                                    <Setter TargetName="TabBorder" Property="BorderBrush" Value="#1F6FEB"/>
+                                    <Setter TargetName="SelectionIndicator" Property="Background" Value="#1F6FEB"/>
                                     <Setter Property="Foreground" Value="#1F6FEB"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="HoverBackground" Property="Background" Value="#EEF4FC"/>
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -121,7 +137,11 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
-                                <TabPanel x:Name="HeaderPanel" IsItemsHost="True" Margin="0,0,0,6"/>
+                                <Border Grid.Row="0" Background="#F7F9FC"
+                                        BorderBrush="{StaticResource BorderBrush}"
+                                        BorderThickness="0,0,0,1" Padding="2,0,0,0">
+                                    <TabPanel x:Name="HeaderPanel" IsItemsHost="True"/>
+                                </Border>
                                 <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1"
                                                   ContentSource="SelectedContent"/>
                             </Grid>
@@ -149,7 +169,7 @@
             <StackPanel>
                 <TextBlock Text="管道号清单" FontSize="18" FontWeight="SemiBold"
                            Foreground="{StaticResource InkBrush}"/>
-                <TextBlock Text="只读 · 官方管线管理器口径（活动模型 + 全部参考） · 支持管线表对比"
+                <TextBlock Text="只读 · 官方管线管理器口径（活动模型 + 全部参考） · 支持管线表对比与统计 · 右键可复制管线号"
                            FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/>
             </StackPanel>
         </StackPanel>
@@ -198,6 +218,12 @@
                 <TextBlock x:Name="SearchHint" Text="搜索管道号 / 参考文件 / 模型 / 状态 / 对比结果…"
                            Margin="11,0,0,0" VerticalAlignment="Center"
                            Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"/>
+                <TextBlock x:Name="StatsScopeText"
+                           Text="统计范围：全部模型（活动 + 参考）与当前管线表，不受搜索/筛选影响。"
+                           Margin="4,0,8,0" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Visibility="Collapsed"
+                           Foreground="{StaticResource MutedBrush}" FontSize="11"
+                           ToolTip="统计范围：全部模型（活动 + 参考）与当前管线表，不受搜索/筛选影响。"/>
             </Grid>
             <ComboBox x:Name="SourceFilterBox" Grid.Column="1" Width="150" Margin="8,0,0,0"
                       SelectedIndex="0" SelectionChanged="SourceFilter_SelectionChanged"
@@ -213,19 +239,24 @@
         <Grid Grid.Row="3" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <Button x:Name="LoadTableButton" Grid.Column="0" Content="载入管线表…"
                     Style="{StaticResource SecondaryButtonStyle}" Click="LoadTable_Click"
-                    ToolTip="选择 PID 导出的管线号 CSV 表，与当前模型管线号对比"/>
-            <TextBlock x:Name="TableInfoText" Grid.Column="1" Margin="10,0,8,0"
+                    ToolTip="选择 PID 导出的管线号表（CSV / xlsx / xlsm），与当前模型管线号对比"/>
+            <Button x:Name="PickColumnButton" Grid.Column="1" Content="指定列…"
+                    Margin="6,0,0,0" IsEnabled="False"
+                    Style="{StaticResource SecondaryButtonStyle}" Click="PickColumn_Click"
+                    ToolTip="手动指定管线号所在列（自动识别失败时会自动弹出）"/>
+            <TextBlock x:Name="TableInfoText" Grid.Column="2" Margin="10,0,8,0"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        Foreground="{StaticResource MutedBrush}"
                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                       Text="未载入管线表。点击“载入管线表…”选择 CSV 文件。"/>
-            <ComboBox x:Name="ComparisonFilterBox" Grid.Column="2" Width="160"
+                       Text="未载入管线表。点击“载入管线表…”选择 CSV / Excel 文件。"/>
+            <ComboBox x:Name="ComparisonFilterBox" Grid.Column="3" Width="160"
                       Margin="0,0,0,0" SelectedIndex="0" Visibility="Collapsed"
                       SelectionChanged="ComparisonFilter_SelectionChanged"
                       ToolTip="按对比结果筛选">
@@ -234,7 +265,7 @@
                 <ComboBoxItem Content="仅表格有，模型无"/>
                 <ComboBoxItem Content="仅匹配"/>
             </ComboBox>
-            <Button x:Name="ExportButton" Grid.Column="3" Content="导出对比结果…"
+            <Button x:Name="ExportButton" Grid.Column="4" Content="导出对比结果…"
                     Margin="8,0,0,0" IsEnabled="False"
                     Style="{StaticResource SecondaryButtonStyle}" Click="Export_Click"
                     ToolTip="把全部对比结果导出为 xlsx 工作簿（不受当前筛选影响）"/>
@@ -244,7 +275,18 @@
                     SelectionChanged="ViewTabs_SelectionChanged">
             <TabItem Header="模型管线" Style="{StaticResource PipeTabStyle}">
                 <Grid>
-                    <DataGrid x:Name="PipeGrid" Style="{StaticResource PipeGridStyle}">
+                    <DataGrid x:Name="PipeGrid" Style="{StaticResource PipeGridStyle}"
+                              PreviewMouseRightButtonDown="Grid_PreviewMouseRightButtonDown"
+                              PreviewKeyDown="Grid_PreviewKeyDown"
+                              ContextMenuOpening="Grid_ContextMenuOpening">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="复制当前管线号" InputGestureText="Ctrl+C"
+                                          Click="CopyCurrentNumber_Click"/>
+                                <MenuItem Header="复制可见管线号列表" InputGestureText="Ctrl+Shift+C"
+                                          Click="CopyVisibleNumbers_Click"/>
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="管道号" Binding="{Binding Number}" Width="180">
                                 <DataGridTextColumn.ElementStyle>
@@ -322,7 +364,18 @@
             <TabItem Header="对比结果" Style="{StaticResource PipeTabStyle}">
                 <Grid>
                     <DataGrid x:Name="ComparisonGrid" Style="{StaticResource ComparisonGridStyle}"
-                              FrozenColumnCount="2">
+                              FrozenColumnCount="2"
+                              PreviewMouseRightButtonDown="Grid_PreviewMouseRightButtonDown"
+                              PreviewKeyDown="Grid_PreviewKeyDown"
+                              ContextMenuOpening="Grid_ContextMenuOpening">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="复制当前管线号" InputGestureText="Ctrl+C"
+                                          Click="CopyCurrentNumber_Click"/>
+                                <MenuItem Header="复制可见管线号列表" InputGestureText="Ctrl+Shift+C"
+                                          Click="CopyVisibleNumbers_Click"/>
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="管线号" Binding="{Binding Number}" Width="215">
                                 <DataGridTextColumn.ElementStyle>
@@ -422,6 +475,221 @@
                         </DataGrid.Columns>
                     </DataGrid>
                     <TextBlock x:Name="ComparisonEmptyText" Text="载入管线表后显示对比结果。"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"/>
+                </Grid>
+            </TabItem>
+            <TabItem Header="统计" Style="{StaticResource PipeTabStyle}">
+                <Grid>
+                    <ScrollViewer x:Name="StatsScroll" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="StatsContent" Margin="0,10,0,0" Visibility="Collapsed">
+                            <UniformGrid Columns="5" Margin="0,0,0,4">
+                                <Border Style="{StaticResource CardStyle}" Padding="12,9"
+                                        Margin="0,0,8,8">
+                                    <StackPanel>
+                                        <TextBlock Text="表格管线号" Style="{StaticResource FieldLabelStyle}"
+                                                   Margin="0,0,0,4"/>
+                                        <TextBlock x:Name="StatsTableCountText" Text="0"
+                                                   FontSize="20" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource InkBrush}"/>
+                                        <TextBlock Text="PID 清单唯一号" FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Padding="12,9"
+                                        Margin="0,0,8,8">
+                                    <StackPanel>
+                                        <TextBlock Text="模型管线号" Style="{StaticResource FieldLabelStyle}"
+                                                   Margin="0,0,0,4"/>
+                                        <TextBlock x:Name="StatsModelCountText" Text="0"
+                                                   FontSize="20" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource InkBrush}"/>
+                                        <TextBlock Text="活动 + 参考" FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Padding="12,9"
+                                        Margin="0,0,8,8">
+                                    <StackPanel>
+                                        <TextBlock Text="已匹配" Style="{StaticResource FieldLabelStyle}"
+                                                   Margin="0,0,0,4"/>
+                                        <TextBlock x:Name="StatsBothCountText" Text="0"
+                                                   FontSize="20" FontWeight="SemiBold"
+                                                   Foreground="#1F7A3D"/>
+                                        <TextBlock Text="两边都有" FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Padding="12,9"
+                                        Margin="0,0,8,8">
+                                    <StackPanel>
+                                        <TextBlock Text="模型待补" Style="{StaticResource FieldLabelStyle}"
+                                                   Margin="0,0,0,4"/>
+                                        <TextBlock x:Name="StatsTableOnlyCountText" Text="0"
+                                                   FontSize="20" FontWeight="SemiBold"
+                                                   Foreground="#1F5F99"/>
+                                        <TextBlock Text="表格有，模型无" FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Padding="12,9"
+                                        Margin="0,0,8,8">
+                                    <StackPanel>
+                                        <TextBlock Text="模型多出" Style="{StaticResource FieldLabelStyle}"
+                                                   Margin="0,0,0,4"/>
+                                        <TextBlock x:Name="StatsModelOnlyCountText" Text="0"
+                                                   FontSize="20" FontWeight="SemiBold"
+                                                   Foreground="#A65300"/>
+                                        <TextBlock Text="模型有，表格无" FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <Border Style="{StaticResource CardStyle}" Padding="14,12"
+                                    Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="进度与缺口" Style="{StaticResource SectionTitleStyle}"
+                                               Margin="0,0,0,4"/>
+                                    <TextBlock Text="以表格为基准看模型还差多少，同时核对模型多出的号。"
+                                               FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,0,0,10"/>
+                                    <StackPanel x:Name="ProgressBarsPanel"/>
+                                    <TextBlock x:Name="StatsRateText" Margin="0,10,0,0"
+                                               Foreground="{StaticResource MutedBrush}"
+                                               FontSize="11" TextWrapping="Wrap"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Border Width="10" Height="10" CornerRadius="2"
+                                                Background="{StaticResource MatchChartBrush}"
+                                                VerticalAlignment="Center"/>
+                                        <TextBlock Text="匹配" Margin="5,0,16,0" FontSize="11"
+                                                   Foreground="{StaticResource MutedBrush}"/>
+                                        <Border Width="10" Height="10" CornerRadius="2"
+                                                Background="{StaticResource TableOnlyChartBrush}"
+                                                VerticalAlignment="Center"/>
+                                        <TextBlock Text="表格有，模型无" Margin="5,0,16,0" FontSize="11"
+                                                   Foreground="{StaticResource MutedBrush}"/>
+                                        <Border Width="10" Height="10" CornerRadius="2"
+                                                Background="{StaticResource ModelOnlyChartBrush}"
+                                                VerticalAlignment="Center"/>
+                                        <TextBlock Text="模型有，表格无" Margin="5,0,0,0" FontSize="11"
+                                                   Foreground="{StaticResource MutedBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardStyle}" Padding="14,12"
+                                    Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="缺口分布（表格有，模型无）"
+                                               Style="{StaticResource SectionTitleStyle}"
+                                               Margin="0,0,0,4"/>
+                                    <TextBlock Text="按系列显示待补数量，最多显示缺口最大的 8 个系列。"
+                                               FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,0,0,10"/>
+                                    <StackPanel x:Name="SeriesGapPanel"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardStyle}" Padding="14,12"
+                                    Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="指标明细" Style="{StaticResource SectionTitleStyle}"
+                                               Margin="0,0,0,8"/>
+                                    <DataGrid x:Name="MetricsGrid" Style="{StaticResource StatsGridStyle}">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="指标"
+                                                                Binding="{Binding Metric}" Width="220"/>
+                                            <DataGridTextColumn Header="数值"
+                                                                Binding="{Binding Value}" Width="110"/>
+                                            <DataGridTextColumn Header="说明"
+                                                                Binding="{Binding Note}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardStyle}" Padding="14,12"
+                                    Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="按系列统计" Style="{StaticResource SectionTitleStyle}"
+                                               Margin="0,0,0,4"/>
+                                    <TextBlock Text="按管线号前三段分组；按表格缺口从大到小排序。"
+                                               FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,0,0,8"/>
+                                    <DataGrid x:Name="SeriesGrid" Style="{StaticResource StatsGridStyle}">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="系列"
+                                                                Binding="{Binding Series}" Width="150"/>
+                                            <DataGridTextColumn Header="表格"
+                                                                Binding="{Binding TableCount}" Width="60"/>
+                                            <DataGridTextColumn Header="模型"
+                                                                Binding="{Binding ModelCount}" Width="60"/>
+                                            <DataGridTextColumn Header="匹配"
+                                                                Binding="{Binding BothCount}" Width="60"/>
+                                            <DataGridTemplateColumn Header="模型多" Width="80">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Border x:Name="ModelOnlyBadge" CornerRadius="3"
+                                                                Padding="7,2" HorizontalAlignment="Left"
+                                                                Background="#F1F3F6">
+                                                            <TextBlock x:Name="ModelOnlyLabel"
+                                                                       Text="{Binding ModelOnlyCount}"
+                                                                       Foreground="{StaticResource MutedBrush}"
+                                                                       FontSize="11"/>
+                                                        </Border>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding HasModelOnly}"
+                                                                         Value="True">
+                                                                <Setter TargetName="ModelOnlyBadge"
+                                                                        Property="Background" Value="#FFF1E0"/>
+                                                                <Setter TargetName="ModelOnlyLabel"
+                                                                        Property="Foreground" Value="#A65300"/>
+                                                            </DataTrigger>
+                                                        </DataTemplate.Triggers>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTemplateColumn Header="表格多" Width="80">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Border x:Name="TableOnlyBadge" CornerRadius="3"
+                                                                Padding="7,2" HorizontalAlignment="Left"
+                                                                Background="#F1F3F6">
+                                                            <TextBlock x:Name="TableOnlyLabel"
+                                                                       Text="{Binding TableOnlyCount}"
+                                                                       Foreground="{StaticResource MutedBrush}"
+                                                                       FontSize="11"/>
+                                                        </Border>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding HasTableOnly}"
+                                                                         Value="True">
+                                                                <Setter TargetName="TableOnlyBadge"
+                                                                        Property="Background" Value="#E8F1FB"/>
+                                                                <Setter TargetName="TableOnlyLabel"
+                                                                        Property="Foreground" Value="#1F5F99"/>
+                                                            </DataTrigger>
+                                                        </DataTemplate.Triggers>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTextColumn Header="匹配率"
+                                                                Binding="{Binding MatchRateText}" Width="70"/>
+                                            <DataGridTextColumn Header="说明"
+                                                                Binding="{Binding GapText}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <TextBlock x:Name="StatsEmptyText" Text="载入管线表后显示进度统计。"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"/>
                 </Grid>

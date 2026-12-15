@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SteelSectionProbe.PipeNumbers.PipeNumberColumnPickerWindow"
+        x:ClassModifier="internal"
+        Title="指定管线号列"
+        Width="780" Height="480" MinWidth="640" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        Background="#F5F6F8"
+        FontFamily="Microsoft YaHei UI" FontSize="12"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../Themes/Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="PickerHeaderStyle" TargetType="DataGridColumnHeader">
+                <Setter Property="Background" Value="#F4F7FB"/>
+                <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                <Setter Property="FontSize" Value="11"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Padding" Value="8,7"/>
+                <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+                <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            </Style>
+            <Style x:Key="PickerCellStyle" TargetType="DataGridCell">
+                <Setter Property="Padding" Value="8,4"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="DataGridCell">
+                            <Border Background="{TemplateBinding Background}"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="PickerGridStyle" TargetType="DataGrid">
+                <Setter Property="AutoGenerateColumns" Value="False"/>
+                <Setter Property="IsReadOnly" Value="True"/>
+                <Setter Property="CanUserAddRows" Value="False"/>
+                <Setter Property="CanUserDeleteRows" Value="False"/>
+                <Setter Property="CanUserReorderColumns" Value="False"/>
+                <Setter Property="CanUserResizeRows" Value="False"/>
+                <Setter Property="HeadersVisibility" Value="Column"/>
+                <Setter Property="RowHeaderWidth" Value="0"/>
+                <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+                <Setter Property="HorizontalGridLinesBrush" Value="#EEF2F6"/>
+                <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Background" Value="White"/>
+                <Setter Property="AlternatingRowBackground" Value="#FAFBFD"/>
+                <Setter Property="RowHeight" Value="30"/>
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="ColumnHeaderStyle" Value="{StaticResource PickerHeaderStyle}"/>
+                <Setter Property="CellStyle" Value="{StaticResource PickerCellStyle}"/>
+                <Setter Property="SelectionUnit" Value="FullRow"/>
+                <Setter Property="SelectionMode" Value="Single"/>
+                <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+                <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Grid>
+        <Grid Margin="18,16,18,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                <Border Width="4" Height="18" Background="{StaticResource AccentBrush}"
+                        CornerRadius="2" Margin="0,2,9,0" VerticalAlignment="Top"/>
+                <StackPanel>
+                    <TextBlock Text="指定管线号列" FontSize="18" FontWeight="SemiBold"
+                               Foreground="{StaticResource InkBrush}"/>
+                    <TextBlock x:Name="SubtitleText" Text="自动识别失败，请人工确认管线号所在列"
+                               FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/>
+                </StackPanel>
+            </StackPanel>
+
+            <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="14,12"
+                    Margin="0,0,0,10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="PromptText" Grid.Row="0" TextWrapping="Wrap"
+                               Foreground="{StaticResource InkBrush}" Margin="0,0,0,10"
+                               Text="请在下方选择管线号所在列。示例值可以帮助判断。"/>
+                    <DataGrid x:Name="ColumnGrid" Grid.Row="1"
+                              Style="{StaticResource PickerGridStyle}"
+                              MouseDoubleClick="ColumnGrid_MouseDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="列" Binding="{Binding ColumnLabel}" Width="95"/>
+                            <DataGridTextColumn Header="表头" Binding="{Binding Header}" Width="200">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                        <Setter Property="ToolTip" Value="{Binding Header}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="示例值" Binding="{Binding Samples}" Width="*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                        <Setter Property="ToolTip" Value="{Binding Samples}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="双击某一行也可以直接确定。"
+                           Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="取消" Style="{StaticResource SecondaryButtonStyle}"
+                            IsCancel="True" Margin="0,0,8,0"/>
+                    <Button Content="确定" Style="{StaticResource PrimaryButtonStyle}"
+                            IsDefault="True" Click="Confirm_Click"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
