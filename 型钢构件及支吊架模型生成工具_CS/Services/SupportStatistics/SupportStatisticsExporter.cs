@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -99,17 +99,23 @@ namespace SteelSectionProbe
                     w.WriteStartElement("font"); w.WriteEndElement();
                     w.WriteStartElement("font"); w.WriteStartElement("b"); w.WriteEndElement(); w.WriteEndElement();
                     w.WriteEndElement();
-                    w.WriteStartElement("fills"); w.WriteAttributeString("count","2");
+                    w.WriteStartElement("fills"); w.WriteAttributeString("count","5");
                     w.WriteStartElement("fill"); w.WriteStartElement("patternFill"); w.WriteAttributeString("patternType","none"); w.WriteEndElement(); w.WriteEndElement();
-                    w.WriteStartElement("fill"); w.WriteStartElement("patternFill"); w.WriteAttributeString("patternType","solid");
-                    w.WriteStartElement("fgColor"); w.WriteAttributeString("rgb","FFEAF0F7"); w.WriteEndElement();
-                    w.WriteStartElement("bgColor"); w.WriteAttributeString("indexed","64"); w.WriteEndElement();
-                    w.WriteEndElement(); w.WriteEndElement(); w.WriteEndElement();
+                    SolidFill(w,"FFEAF0F7");
+                    SolidFill(w,"FFEAF7EE");
+                    SolidFill(w,"FFFFF1E0");
+                    SolidFill(w,"FFE8F1FB");
+                    w.WriteEndElement();
                     w.WriteStartElement("borders"); w.WriteAttributeString("count","1");
                     w.WriteStartElement("border"); foreach(string edge in new[]{"left","right","top","bottom","diagonal"})
                     { w.WriteStartElement(edge); w.WriteEndElement(); } w.WriteEndElement(); w.WriteEndElement();
                     w.WriteStartElement("cellStyleXfs"); w.WriteAttributeString("count","1"); Xf(w,0,0); w.WriteEndElement();
-                    w.WriteStartElement("cellXfs"); w.WriteAttributeString("count","2"); Xf(w,0,0); Xf(w,1,1); w.WriteEndElement();
+                    w.WriteStartElement("cellXfs"); w.WriteAttributeString("count","5");
+                    Xf(w,0,0); Xf(w,1,1); Xf(w,0,2); Xf(w,0,3); Xf(w,0,4); w.WriteEndElement();
+                    w.WriteStartElement("cellStyles"); w.WriteAttributeString("count","1");
+                    w.WriteStartElement("cellStyle"); w.WriteAttributeString("name","Normal");
+                    w.WriteAttributeString("xfId","0"); w.WriteAttributeString("builtinId","0");
+                    w.WriteEndElement(); w.WriteEndElement();
                     w.WriteEndElement();
                 });
                 for(int i=0;i<sheets.Count;i++)
@@ -192,6 +198,15 @@ namespace SteelSectionProbe
             w.WriteStartElement("Relationship"); w.WriteAttributeString("Id",id);
             w.WriteAttributeString("Type",type); w.WriteAttributeString("Target",target); w.WriteEndElement();
         }
+        private static void SolidFill(XmlWriter w,string rgb)
+        {
+            w.WriteStartElement("fill");
+            w.WriteStartElement("patternFill");
+            w.WriteAttributeString("patternType","solid");
+            w.WriteStartElement("fgColor"); w.WriteAttributeString("rgb",rgb); w.WriteEndElement();
+            w.WriteStartElement("bgColor"); w.WriteAttributeString("indexed","64"); w.WriteEndElement();
+            w.WriteEndElement(); w.WriteEndElement();
+        }
         private static void Xf(XmlWriter w,int font,int fill)
         {
             w.WriteStartElement("xf"); w.WriteAttributeString("numFmtId","0");
@@ -200,10 +215,17 @@ namespace SteelSectionProbe
         }
         private static void Cell(XmlWriter w,int col,int row,object value,bool header)
         {
+            int style=header ? 1 : 0;
+            var styled=value as StyledCell;
+            if(styled!=null)
+            {
+                style=styled.Style;
+                value=styled.Value;
+            }
             if (value==null) return;
             w.WriteStartElement("c");
             w.WriteAttributeString("r",Column(col)+(row+1));
-            if (header) w.WriteAttributeString("s","1");
+            if (style!=0) w.WriteAttributeString("s",style.ToString(CultureInfo.InvariantCulture));
             if (value is int || value is double)
             {
                 w.WriteStartElement("v"); w.WriteString(Convert.ToString(value,CultureInfo.InvariantCulture)); w.WriteEndElement();
@@ -222,6 +244,19 @@ namespace SteelSectionProbe
             string name="";
             for(int n=index+1;n>0;n=(n-1)/26) name=(char)('A'+(n-1)%26)+name;
             return name;
+        }
+
+        /// <summary>携带单元格样式的值：0 默认、1 表头、2 匹配、3 模型有表格无、4 表格有模型无。</summary>
+        internal sealed class StyledCell
+        {
+            internal object Value { get; private set; }
+            internal int Style { get; private set; }
+
+            internal StyledCell(object value,int style)
+            {
+                Value=value;
+                Style=style;
+            }
         }
     }
 }

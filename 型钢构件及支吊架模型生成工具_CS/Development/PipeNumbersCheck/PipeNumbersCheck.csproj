@@ -20,6 +20,8 @@
   <ItemGroup>
     <Compile Include="..\..\Domain\PipeNumbers\*.cs" Link="Domain\%(Filename)%(Extension)" />
     <Compile Include="..\..\Services\PipeNumbers\*.cs" Link="Services\%(Filename)%(Extension)" />
+    <!-- 导出器依赖主工程的 xlsx 写入器，不属于纯逻辑离线检查范围。 -->
+    <Compile Remove="..\..\Services\PipeNumbers\PipeNumberComparisonExporter.cs" />
   </ItemGroup>
 
 </Project>

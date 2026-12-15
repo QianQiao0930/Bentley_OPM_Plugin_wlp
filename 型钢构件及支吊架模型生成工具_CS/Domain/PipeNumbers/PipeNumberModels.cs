@@ -150,4 +150,14 @@ namespace SteelSectionProbe.PipeNumbers
                 + elementId.ToString(CultureInfo.InvariantCulture);
         }
     }
+
+    /// <summary>管线号匹配键：去首尾空白并忽略大小写。</summary>
+    internal static class PipeNumberNumberKey
+    {
+        internal static string Of(string number)
+        {
+            if (string.IsNullOrEmpty(number)) return "";
+            return number.Trim().ToUpperInvariant();
+        }
+    }
 }

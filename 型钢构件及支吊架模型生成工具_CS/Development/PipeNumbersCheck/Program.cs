@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using SteelSectionProbe.PipeNumbers;
@@ -357,6 +358,159 @@ namespace SteelSectionProbe.PipeNumbersCheck
                 AssertEqual(4, all.Rows[0].Depth, "保留实际深度");
             }));
 
+            cases.Add(new TestCase("T16 解析带标题行的管线表并定位管线号/数量/P&ID列", delegate
+            {
+                const string csv =
+                    "\"管线号统计\", , , , \r\n"
+                    + "\"序号\",\"管线号\",\"数量\",\"所属P&ID图号\",\"备注\"\r\n"
+                    + "\"1\",\"4008-HV-CWR-0001-A1B-80-NI\",\"1\", , \r\n"
+                    + "\"2\",\"4008-HV-CWR-0002-A1B-80-NI\",\"2\", , \"备注一\"\r\n";
+                PipeNumberTable table = PipeNumberTableParser.ParseText(csv);
+                AssertEqual(2, table.DataRowCount, "数据行数");
+                AssertEqual(5, table.ColumnCount, "列数");
+                AssertEqual(1, table.NumberColumnIndex, "管线号列");
+                AssertEqual(0, table.SequenceColumnIndex, "序号列");
+                AssertEqual(2, table.QuantityColumnIndex, "数量列");
+                AssertEqual(3, table.PidColumnIndex, "P&ID列");
+                AssertEqual(4, table.RemarkColumnIndex, "备注列");
+                AssertEqual("4008-HV-CWR-0001-A1B-80-NI", table.Rows[0].Number, "首行管线号");
+                AssertEqual("2", table.Cell(table.Rows[1], 2), "数量");
+                AssertEqual("备注一", table.Cell(table.Rows[1], 4), "备注");
+                AssertEqual(2, table.UniqueNumberCount, "唯一号数");
+                AssertEqual(0, table.DuplicateNumberCount, "重复号数");
+                AssertEqual(0, table.Issues.Count, "问题数");
+            }));
+
+            cases.Add(new TestCase("T17 引号内逗号、重复号、空号行", delegate
+            {
+                const string csv = "管线号,数量\n\"A,1\",1\nA,2\n,B\nA,3\n";
+                PipeNumberTable table = PipeNumberTableParser.ParseText(csv);
+                AssertEqual(4, table.DataRowCount, "数据行数");
+                AssertEqual("A,1", table.Rows[0].Number, "引号内逗号");
+                AssertEqual(2, table.UniqueNumberCount, "唯一号数");
+                AssertEqual(1, table.DuplicateNumberCount, "重复号数");
+                AssertEqual(1, table.EmptyNumberRowCount, "空号行数");
+                AssertEqual(3, table.NumberRowCount, "有号行数");
+                Assert(table.Issues.Any(issue => issue.IndexOf("重复", StringComparison.Ordinal) >= 0),
+                    "应提示重复号");
+                Assert(table.Issues.Any(issue => issue.IndexOf("为空", StringComparison.Ordinal) >= 0),
+                    "应提示空号");
+            }));
+
+            cases.Add(new TestCase("T18 管线表对比：模型有/表格有/匹配及汇总", delegate
+            {
+                var model = new PipeNumberQueryResult();
+                model.Rows.Add(ModelRow("L-100", "活动模型", "", "Plant.dgn", 0, 2));
+                model.Rows.Add(ModelRow("L-100", "参考文件", "A.dgn", "Default", 1, 1));
+                model.Rows.Add(ModelRow("L-200", "活动模型", "", "Plant.dgn", 0, 3));
+                model.Rows.Add(ModelRow("L-300", "参考文件", "B.dgn", "ModelB", 2, 1));
+                model.Rows.Add(ModelRow("（未编号）", "活动模型", "", "Plant.dgn", 0, 1, true));
+
+                PipeNumberTable table = PipeNumberTableParser.ParseText(
+                    "序号,管线号,数量,所属P&ID图号,备注\n"
+                    + "1,L-100,1,P1,R1\n"
+                    + "2,L-300,2,,\n"
+                    + "3,L-400,1,,\n"
+                    + "4,L-400,1,,\n");
+                PipeNumberComparisonResult result = PipeNumberComparisonService.Compare(model, table);
+
+                AssertEqual(3, result.ModelUniqueNumberCount, "模型唯一号数");
+                AssertEqual(3, result.TableUniqueNumberCount, "表格唯一号数");
+                AssertEqual(4, result.ModelRowCount, "模型有号记录数");
+                AssertEqual(1, result.UnnumberedModelRowCount, "模型未编号记录数");
+                AssertEqual(2, result.BothCount, "匹配数");
+                AssertEqual(1, result.ModelOnlyCount, "模型多数");
+                AssertEqual(1, result.TableOnlyCount, "表格多数");
+                AssertEqual(4, result.TableDataRowCount, "表格数据行");
+                AssertEqual(4, result.TableNumberRowCount, "表格有号行");
+                AssertEqual(1, result.TableDuplicateNumberCount, "表格重复号");
+                AssertEqual(1, result.Issues.Count, "表格问题条数");
+                AssertEqual(4, result.Rows.Count, "对比行数");
+
+                AssertEqual(PipeNumberComparisonKind.ModelOnly, result.Rows[0].Kind, "差异优先：模型多在前");
+                AssertEqual("L-200", result.Rows[0].Number, "首行");
+                AssertEqual(PipeNumberComparisonKind.TableOnly, result.Rows[1].Kind, "表格多其次");
+                AssertEqual("L-400", result.Rows[1].Number, "次行");
+
+                PipeNumberComparisonRow both = FindComparison(result, "L-100");
+                AssertEqual("匹配", both.Comparison, "L-100 对比结果");
+                AssertEqual("活动模型；参考文件", both.Source, "L-100 模型来源");
+                AssertEqual("A.dgn", both.ReferenceName, "L-100 参考文件");
+                AssertEqual("Plant.dgn；Default", both.ModelName, "L-100 模型");
+                AssertEqual("0；1", both.Depth, "L-100 深度");
+                AssertEqual(2, both.ModelRowCount, "L-100 模型记录数");
+                AssertEqual(3, both.ModelElementCount, "L-100 模型构件数");
+                AssertEqual("1", both.TableQuantity, "L-100 表格数量");
+                AssertEqual("P1", both.TablePid, "L-100 P&ID");
+                AssertEqual("R1", both.TableRemark, "L-100 备注");
+                Assert(both.Note.IndexOf("模型有 2 条同名管线", StringComparison.Ordinal) >= 0,
+                    "L-100 同名提示");
+
+                PipeNumberComparisonRow tableOnly = FindComparison(result, "L-400");
+                AssertEqual("表格有，模型无", tableOnly.Comparison, "L-400 对比结果");
+                AssertEqual("—", tableOnly.Source, "L-400 模型来源");
+                AssertEqual(0, tableOnly.ModelRowCount, "L-400 模型记录数");
+                AssertEqual(0, tableOnly.ModelElementCount, "L-400 模型构件数");
+                AssertEqual(2, tableOnly.TableRowCount, "L-400 表格行数");
+                Assert(tableOnly.Note.IndexOf("表格有 2 行同号", StringComparison.Ordinal) >= 0,
+                    "L-400 同号提示");
+
+                PipeNumberComparisonRow modelOnly = FindComparison(result, "L-200");
+                AssertEqual("模型有，表格无", modelOnly.Comparison, "L-200 对比结果");
+                AssertEqual("—", modelOnly.TableQuantity, "L-200 无表格数量");
+                AssertEqual("—", modelOnly.TablePid, "L-200 无表格 P&ID");
+            }));
+
+            cases.Add(new TestCase("T19 CSV 文件读取、BOM 与表头定位", delegate
+            {
+                string path = Path.Combine(Path.GetTempPath(),
+                    "pipe-numbers-check-" + Guid.NewGuid().ToString("N") + ".csv");
+                try
+                {
+                    string csv = "\uFEFF序号,管线号,数量\n1,UT-001,1\n2,UT-002,2\n";
+                    File.WriteAllText(path, csv, new UTF8Encoding(false));
+                    PipeNumberTable table = PipeNumberTableParser.ParseCsv(path);
+                    AssertEqual(2, table.DataRowCount, "数据行数");
+                    AssertEqual("UT-001", table.Rows[0].Number, "首行管线号");
+                    AssertEqual("UT-002", table.Rows[1].Number, "次行管线号");
+                    AssertEqual(Path.GetFileName(path), table.FileName, "文件名");
+                    AssertEqual(path, table.FilePath, "文件路径");
+                }
+                finally
+                {
+                    if (File.Exists(path)) File.Delete(path);
+                }
+            }));
+
+            cases.Add(new TestCase("T20 找不到管线号列时明确报错", delegate
+            {
+                try
+                {
+                    PipeNumberTableParser.ParseText("a,b\n1,2\n");
+                    Assert(false, "应抛出异常");
+                }
+                catch (InvalidOperationException ex)
+                {
+                    Assert(ex.Message.IndexOf("管线号", StringComparison.Ordinal) >= 0,
+                        "异常应带管线号提示");
+                }
+            }));
+
+            cases.Add(new TestCase("T21 单列管线号表与空模型", delegate
+            {
+                PipeNumberTable table = PipeNumberTableParser.ParseText("管线号\nL-1\nL-2\n");
+                AssertEqual(2, table.UniqueNumberCount, "单列表唯一号数");
+                AssertEqual("L-1", table.Rows[0].Number, "单列表首行");
+
+                var result = PipeNumberComparisonService.Compare(
+                    new PipeNumberQueryResult(), table);
+                AssertEqual(2, result.TableOnlyCount, "表格多数");
+                AssertEqual(0, result.BothCount, "匹配数");
+                AssertEqual(0, result.ModelOnlyCount, "模型多数");
+                AssertEqual(2, result.Rows.Count, "对比行数");
+                AssertEqual("表格有，模型无", result.Rows[0].Comparison, "结果");
+            }));
+
             return cases;
         }
 
@@ -400,6 +554,36 @@ namespace SteelSectionProbe.PipeNumbersCheck
                 item => item.Number == number && item.SourceKind == kind);
             if (row == null)
                 throw new Exception("找不到行：" + number + " / " + kind);
+            return row;
+        }
+
+        private static PipeNumberRow ModelRow(string number, string source,
+            string referenceName, string modelName, int depth, int elementCount,
+            bool unnumbered = false)
+        {
+            return new PipeNumberRow
+            {
+                Number = number,
+                Source = source,
+                SourceKind = string.Equals(source, PipeNumberText.ReferencedSource,
+                    StringComparison.Ordinal)
+                    ? PipeNumberSourceKind.Referenced
+                    : PipeNumberSourceKind.Active,
+                ReferenceName = referenceName,
+                ModelName = modelName,
+                Depth = depth,
+                Status = "正常",
+                ElementCount = elementCount,
+                IsUnnumbered = unnumbered
+            };
+        }
+
+        private static PipeNumberComparisonRow FindComparison(
+            PipeNumberComparisonResult result, string number)
+        {
+            PipeNumberComparisonRow row = result.Rows.FirstOrDefault(
+                item => string.Equals(item.Number, number, StringComparison.Ordinal));
+            if (row == null) throw new Exception("找不到对比行：" + number);
             return row;
         }
 
