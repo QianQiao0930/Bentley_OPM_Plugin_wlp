@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    管道号清单的纯逻辑离线检查。
+    只链接 Domain/PipeNumbers 与 Services/PipeNumbers，不引用 Bentley 程序集。
+    主工程的 SteelSupportModeler.csproj 已用 Compile Remove 排除本目录。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>PipeNumbersCheck</AssemblyName>
+    <RootNamespace>PipeNumbersCheck</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>7.3</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Domain\PipeNumbers\*.cs" Link="Domain\%(Filename)%(Extension)" />
+    <Compile Include="..\..\Services\PipeNumbers\*.cs" Link="Services\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -70,5 +70,13 @@ namespace SteelSectionProbe
         {
             NozzleTagRefresh.Run();
         }
+
+        /// <summary>
+        /// 只读列出活动模型与参考附件中的管道号（Line Number）。
+        /// </summary>
+        public static void PipeNumbers(string args)
+        {
+            SteelSectionProbe.PipeNumbers.PipeNumbersWindow.ShowModal();
+        }
     }
 }

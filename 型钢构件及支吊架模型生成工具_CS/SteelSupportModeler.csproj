@@ -114,6 +114,7 @@
     <Compile Remove="Development\SpiralStairCheck\**\*.cs" />
     <Compile Remove="Development\PipeAlignmentCheck\**\*.cs" />
     <Compile Remove="Development\PipeAlignmentUndoCheck\**\*.cs" />
+    <Compile Remove="Development\PipeNumbersCheck\**\*.cs" />
     <Compile Remove="Development\SteelSectionCheck\**\*.cs" /></ItemGroup>
   <ItemGroup><Compile Remove="Development/HoseCabinetCheck/**/*.cs" /></ItemGroup>
   <ItemGroup>
@@ -136,5 +137,4 @@
     <Message Importance="high" Text="授权编译开关 EnableLicensing=$(EnableLicensing)" />
   </Target>
 </Project>
-
 

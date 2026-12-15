@@ -70,6 +70,30 @@ namespace SteelSectionProbe.PipeAlignment
         }
 
         /// <summary>
+        /// 在 EC 实例遍历的生存期内，把实例读成只含 EC 属性的 <see cref="PipeInfo"/> 摘要。
+        /// <para>
+        /// 与 <see cref="Read"/> 的区别：不读几何、长度单位、连接关系与移动能力，供管道号清单这类
+        /// 只需要属性、又自行批量枚举实例的功能复用同一套属性捕获逻辑。调用方必须仍在持有该实例的
+        /// 作用域内；返回值是纯数据，不持有任何 Bentley 对象。
+        /// </para>
+        /// </summary>
+        internal static PipeInfo ReadSummaryFromInstance(IDgnECInstance instance)
+        {
+            if (instance == null) return null;
+            var options = new PipeReadOptions { ReadTopology = false, SkipMoveProbe = true };
+            EcSnapshot snapshot = Capture(instance, options);
+            if (snapshot == null || snapshot.Score < 0) return null;
+            return new PipeInfo
+            {
+                SchemaName = snapshot.SchemaName,
+                ClassName = snapshot.ClassName,
+                InstanceId = snapshot.InstanceId,
+                PipeNumber = snapshot.String(PipeEcPropertyNames.PipeNumber),
+                Specification = snapshot.String(PipeEcPropertyNames.Specification)
+            };
+        }
+
+        /// <summary>
         /// 读取一根管道。抛出的异常消息是面向用户的中文文案。
         /// </summary>
         internal static PipeInfo Read(DgnModelRef modelRef, ulong elementId, PipeReadOptions readOptions,
