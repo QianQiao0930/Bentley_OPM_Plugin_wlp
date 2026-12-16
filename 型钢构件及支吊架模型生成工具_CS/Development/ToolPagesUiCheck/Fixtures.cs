@@ -9,7 +9,6 @@ namespace SteelSectionProbe
         void OnActivated(); void OnDeactivated(); void OnWorkspaceClosing();
     }
     internal interface IWorkspaceBusyPage { bool IsBusy { get; } }
-    internal static class ProductInfo { internal const string DisplayVersion="V0.0.3", AuthorName="魏", AuthorEmail="yo196544wobi@163.com"; }
     internal static class LicenseService
     {
         internal static bool IsLicensingEnabled=true, IsActivated=false, IsTrial=false;
@@ -36,5 +35,16 @@ namespace SteelSectionProbe
         internal SupportStatisticsPage(){InitializeComponent();}
         private void ReportScrollViewer_SizeChanged(object sender,SizeChangedEventArgs e){} private void ReportScrollViewer_ScrollChanged(object sender,ScrollChangedEventArgs e){}
         private void Refresh_Click(object sender,RoutedEventArgs e){} private void Excel_Click(object sender,RoutedEventArgs e){} private void Json_Click(object sender,RoutedEventArgs e){}
+    }
+}
+namespace Bentley.MstnPlatformNET.InteropServices
+{
+    internal class Utilities
+    {
+        public static Utilities ComApp { get; } = new Utilities();
+        public Utilities ActiveWorkspace => this;
+        public string Root { get; set; }
+        public bool IsConfigurationVariableDefined(string key) => key == "_USTN_WORKSETROOT" && Root != null;
+        public string ConfigurationVariableValue(string key, bool expand) => Root;
     }
 }

@@ -36,6 +36,7 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
+                <local:PluginLoadStatusCard/>
                 <Border Style="{StaticResource CardStyle}" Padding="0">
                     <StackPanel>
                         <Border Height="35" BorderBrush="#E8EDF2" BorderThickness="0,0,0,1" Padding="12,0">

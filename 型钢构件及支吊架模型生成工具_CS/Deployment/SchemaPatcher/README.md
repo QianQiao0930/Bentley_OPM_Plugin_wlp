@@ -23,7 +23,7 @@
 ## 使用
 
 1. 保存并关闭 OPM（检测到 `OpenPlantModeler.exe` / `ustation.exe` 在运行会拒绝修改）。
-2. 双击 `dist\SchemaPatcher.exe`。
+2. 双击 `dist\SchemaPatcher.exe`。复制到其他位置时，请将同级的 `_internal` 文件夹一起复制。
 3. **Schema 目录**：工作集的 `...\WorkSets\<工作集>\Standards\OpenPlant\Schemas`。仪表和阀门 CEL 只需要 OpenPlant_3D 和 Modeling 两份 `.01.08.ecschema.xml`，修复轴测图 Schema 只需要 Isoextractor。“全部”需要三份。工具从选定的目录读取文件。
 4. **备份文件夹**：不能放在 Schema 目录里面。
 5. 选修改内容，点 **检查（只读）** 查看结果：蓝色“新增/修改”是要改的，绿色“已具备”是已经有的，红色“冲突/错误”需要人工处理。
@@ -80,7 +80,7 @@ python SchemaPatcher.py --schema-dir "<Schemas目录>" --feature surface_instrum
 .\build_exe.ps1 -Python "<带 tkinter 的 python.exe>"
 ```
 
-脚本在 `.build-venv` 里装 PyInstaller，输出 `dist\SchemaPatcher.exe`（单文件、无控制台）。`build/`、`dist/`、`.build-venv/` 不入库。只用标准库，运行 exe 不需要安装 Python。
+脚本在 `.build-venv` 里装 PyInstaller，输出 `dist\SchemaPatcher.exe`（目录版、无控制台）。`build/`、`dist/`、`.build-venv/` 不入库。只用标准库，运行 exe 不需要安装 Python。
 
 ## 检查
 

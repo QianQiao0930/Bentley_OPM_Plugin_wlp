@@ -58,18 +58,7 @@
                         <TextBlock Text="4. 更新同名外形后重启 OPM。用原生工具试放，核对端口位置、连接与轴测图。" Style="{StaticResource GuideLine}" Margin="0"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel>
-                        <TextBlock Text="插件加载状态" Style="{StaticResource GuideHeading}"/>
-                        <TextBlock x:Name="LoadedVersionText" Style="{StaticResource GuideLine}" FontSize="18" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="WorkSetVersionText" Style="{StaticResource GuideLine}"/>
-                        <TextBlock x:Name="LoadStatusText" Style="{StaticResource GuideLine}" FontWeight="SemiBold"/>
-                        <Expander Header="加载路径">
-                            <TextBox x:Name="PathsText" IsReadOnly="True" IsReadOnlyCaretVisible="True" TextWrapping="Wrap"
-                                     BorderThickness="0" Background="Transparent" Padding="0" Margin="0,6,0,0"/>
-                        </Expander>
-                    </StackPanel>
-                </Border>
+                <local:PluginLoadStatusCard/>
             </StackPanel>
         </ScrollViewer>
     </Grid>

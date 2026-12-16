@@ -1,0 +1,27 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SteelSectionProbe.PluginLoadStatusCard" x:ClassModifier="internal">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="PrototypeTheme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="StatusLine" TargetType="TextBlock">
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="Margin" Value="0,0,0,8"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Border Style="{StaticResource CardStyle}">
+        <StackPanel>
+            <TextBlock Text="插件加载状态" Style="{StaticResource SectionTitleStyle}"/>
+            <TextBlock x:Name="LoadedVersionText" Style="{StaticResource StatusLine}" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock x:Name="WorkSetVersionText" Style="{StaticResource StatusLine}"/>
+            <TextBlock x:Name="LoadStatusText" Style="{StaticResource StatusLine}" FontWeight="SemiBold"/>
+            <Expander Header="加载路径">
+                <TextBox x:Name="PathsText" IsReadOnly="True" IsReadOnlyCaretVisible="True" TextWrapping="Wrap"
+                         BorderThickness="0" Background="Transparent" Padding="0" Margin="0,6,0,0"/>
+            </Expander>
+        </StackPanel>
+    </Border>
+</UserControl>

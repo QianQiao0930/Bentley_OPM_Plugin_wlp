@@ -38,6 +38,27 @@ namespace SteelSectionProbe
                     var chrome=Children<PrototypeChrome>(page).Single();Check(chrome.ActualHeight==63,"原生停靠63模块头 "+pair.Item1);
                     var status=(TextBlock)root.FindName("StatusText");Check(status.FontSize==10.5&&status.TextWrapping==TextWrapping.Wrap&&status.MaxHeight==28,"双行小字体 "+pair.Item1);Check(status.ActualHeight==28,"长消息双行 "+pair.Item1);
                     Check(((Button)root.FindName("HomeEnterButton")).Visibility==Visibility.Collapsed,"模块无首页进入按钮 "+pair.Item1);
+                    if (page is AboutPage)
+                    {
+                        var card = Children<PluginLoadStatusCard>(page).Single();
+                        card.RefreshLoadStatus();
+                        Check(card.LoadStatusText.Text.Contains("未取得活动工作集路径"), "无工作集");
+                        var workspace = Bentley.MstnPlatformNET.InteropServices.Utilities.ComApp;
+                        workspace.Root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+                        card.RefreshLoadStatus();
+                        Check(card.WorkSetVersionText.Text.Contains("未找到 DLL"), "工作集缺少插件");
+                        var paths = card.PathsText;
+                        Check(paths.IsReadOnly && paths.Text.Contains(typeof(AboutPage).Assembly.Location)
+                            && paths.Text.Contains(workspace.Root + "\n") && paths.Text.Contains(Path.Combine(workspace.Root, "UsersPlugins")), "加载和工作集路径");
+                        var expander = Children<Expander>(card).Single();
+                        expander.IsExpanded = true;
+                        Arrange(root);
+                        Check(paths.ActualHeight > 34 && paths.ActualWidth <= card.ActualWidth, "路径展开和换行");
+                        expander.IsExpanded = false;
+                        workspace.Root = null;
+                        card.RefreshLoadStatus();
+                        Arrange(root);
+                    }
                     Save(root,Path.Combine(output,pair.Item1+"-400-880.png"));
                     NativePanelLayoutChecks.Verify(root,page,Check);foreach(double scale in new[]{1d,1.25,1.5,2}){var bmp=new RenderTargetBitmap((int)(400*scale),(int)(880*scale),96*scale,96*scale,PixelFormats.Pbgra32);bmp.Render(root);Check(bmp.PixelHeight==(int)(880*scale),"DPI "+pair.Item1+scale);}
                     foreach(var button in Children<Button>(page).Where(b=>b.IsVisible)){var p=button.TranslatePoint(new Point(),root);Check(p.X+button.ActualWidth<=400.1,"按钮右边界 "+pair.Item1+button.Content);}

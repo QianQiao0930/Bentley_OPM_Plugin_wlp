@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net48</TargetFramework><UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms><LangVersion>7.3</LangVersion><PlatformTarget>x64</PlatformTarget><Prefer32Bit>false</Prefer32Bit><EnableDefaultCompileItems>false</EnableDefaultCompileItems><EnableDefaultPageItems>false</EnableDefaultPageItems><NoWarn>$(NoWarn);CS0649</NoWarn></PropertyGroup>
 <ItemGroup>
+<Page Include="../../UI/Prototype/PluginLoadStatusCard.xaml" Link="UI/Prototype/PluginLoadStatusCard.xaml"/>
+<Compile Include="../../UI/Prototype/PluginLoadStatusCard.xaml.cs" Link="PluginLoadStatusCard.xaml.cs"/>
+
 <Compile Include="Program.cs;HostFixtures.cs"/>
 <Compile Include="../../OpenPlant/WorkSetCel/CelBinding.cs;../../OpenPlant/WorkSetCel/CelInlineComponents.cs;../../Domain/CelLibrary/CelLibraryModels.cs;../../UI/ValveReplacement/ValveReplacementPage.xaml.cs;../../App/IWorkspacePage.cs;../../UI/Prototype/PrototypeChrome.xaml.cs" Link="Production/%(Filename)%(Extension)"/>
 <Page Include="../../UI/ValveReplacement/ValveReplacementPage.xaml" Link="UI/ValveReplacement/ValveReplacementPage.xaml"/>

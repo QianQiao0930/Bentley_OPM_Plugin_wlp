@@ -5,7 +5,7 @@
 ## 使用
 
 1. 保存并关闭 OPM（OPM 在运行时写入会被拒绝）。
-2. 双击 `dist\SchemaPatcherFluent.exe`。
+2. 双击 `dist\SchemaPatcherFluent.exe`。复制到其他位置时，请将同级的 `_internal` 文件夹一起复制。
 3. 顶部填 Schema 目录（`…\Standards\OpenPlant\Schemas`）、备份文件夹，选修改内容，点“检查”。
 4. 台账按文件分组列出每一处改动：行号、状态（新增/修改/冲突/已具备）、位置、说明；选中一行，右侧显示改前改后或插入内容。窄窗口下选中行按回车或双击查看。
 5. 没有冲突时“执行修改”可用，确认后先备份再写入；写入后自动复查，写入的行标为“已写入”。全部已具备时会提示无需修改。
@@ -28,7 +28,7 @@
 ## 打包与检查
 
 ```powershell
-.\build_exe.ps1                                   # 生成 dist\SchemaPatcherFluent.exe（约 41 MB）
+.\build_exe.ps1                                   # 生成 dist\SchemaPatcherFluent.exe 和 _internal 目录
 .\.venv\Scripts\python.exe -B tests\domain\test_ledger.py
 .\.venv\Scripts\python.exe -B tests\application\test_controller.py
 .\.venv\Scripts\python.exe -B tests\infrastructure\test_gateway.py
