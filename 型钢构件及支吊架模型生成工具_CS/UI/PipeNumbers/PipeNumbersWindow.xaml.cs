@@ -37,6 +37,8 @@ namespace SteelSectionProbe.PipeNumbers
         internal PipeNumbersWindow()
         {
             InitializeComponent();
+            LoadBackupFolder();
+            ResetSyncColumns();
             UpdateFilterControls();
             UpdateStatisticsTab();
         }
@@ -189,6 +191,7 @@ namespace SteelSectionProbe.PipeNumbers
             {
                 Mouse.OverrideCursor = Cursors.Wait;
                 currentTable = table;
+                ResetSyncColumns();
                 tableError = null;
                 RebuildComparison();
                 UpdateComparisonInfo();
@@ -236,6 +239,7 @@ namespace SteelSectionProbe.PipeNumbers
             try
             {
                 PipeNumberTableParser.ApplyNumberColumn(currentTable, selected.Value);
+                ResetSyncColumns();
                 RebuildComparison();
                 UpdateComparisonInfo();
                 UpdateFilterControls();
@@ -293,6 +297,7 @@ namespace SteelSectionProbe.PipeNumbers
         private void Refresh()
         {
             if (refreshing) return;
+            InvalidateSync();
             refreshing = true;
             if (RefreshButton != null) RefreshButton.IsEnabled = false;
             Mouse.OverrideCursor = Cursors.Wait;
@@ -365,6 +370,7 @@ namespace SteelSectionProbe.PipeNumbers
         private void ClearComparison(string message)
         {
             currentTable = null;
+            ResetSyncColumns();
             comparison = null;
             allComparisonRows.Clear();
             tableError = message;
@@ -432,7 +438,7 @@ namespace SteelSectionProbe.PipeNumbers
             string label = currentTable.FileName ?? "";
             if (!string.IsNullOrEmpty(currentTable.SheetName))
                 label += "（" + currentTable.SheetName + "）";
-            string info = label + " · 列：" + ColumnLabel(currentTable)
+            string info = label + (currentTable.FirstDataRow > 0 ? $" · 第 {currentTable.FirstDataRow} 行起" : "") + " · 列：" + ColumnLabel(currentTable)
                 + " · 表格 " + comparison.TableUniqueNumberCount.ToString(CultureInfo.InvariantCulture)
                 + " 个号 · 匹配 " + comparison.BothCount.ToString(CultureInfo.InvariantCulture)
                 + " · 模型有表格无 " + comparison.ModelOnlyCount.ToString(CultureInfo.InvariantCulture)
@@ -448,6 +454,8 @@ namespace SteelSectionProbe.PipeNumbers
         private void UpdateFilterControls()
         {
             int tabIndex = ViewTabs == null ? 0 : ViewTabs.SelectedIndex;
+            if (ModelSummary != null && FilterBar != null)
+                ModelSummary.Visibility = FilterBar.Visibility = tabIndex == 3 ? Visibility.Collapsed : Visibility.Visible;
             bool modelTab = tabIndex == 0;
             bool comparisonTab = tabIndex == 1;
             bool statsTab = tabIndex == 2;
@@ -460,7 +468,7 @@ namespace SteelSectionProbe.PipeNumbers
                 ComparisonFilterBox.IsEnabled = comparison != null;
             }
             if (SearchBox != null)
-                SearchBox.Visibility = statsTab ? Visibility.Collapsed : Visibility.Visible;
+                SearchBox.Visibility = tabIndex >= 2 ? Visibility.Collapsed : Visibility.Visible;
             if (StatsScopeText != null)
                 StatsScopeText.Visibility = statsTab ? Visibility.Visible : Visibility.Collapsed;
             if (PickColumnButton != null) PickColumnButton.IsEnabled = currentTable != null;
@@ -471,7 +479,7 @@ namespace SteelSectionProbe.PipeNumbers
         private void UpdateSearchHint()
         {
             if (SearchHint == null) return;
-            bool statsTab = ViewTabs != null && ViewTabs.SelectedIndex == 2;
+            bool statsTab = ViewTabs != null && ViewTabs.SelectedIndex >= 2;
             bool show = !statsTab && SearchBox != null && string.IsNullOrEmpty(SearchBox.Text);
             SearchHint.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -784,6 +792,12 @@ namespace SteelSectionProbe.PipeNumbers
             int issueCount = CountIssues();
             int tabIndex = ViewTabs == null ? 0 : ViewTabs.SelectedIndex;
 
+            if (tabIndex == 3)
+            {
+                StatusText.Text = "仅写入活动模型逻辑管线。按 Ctrl 或 Shift 多选，空白单元格自动跳过。";
+                StatusText.ToolTip = StatusText.Text;
+                return;
+            }
             if (tabIndex == 2)
             {
                 if (comparison == null)

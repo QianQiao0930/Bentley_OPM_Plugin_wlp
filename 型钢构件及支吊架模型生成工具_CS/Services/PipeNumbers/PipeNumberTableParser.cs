@@ -17,7 +17,7 @@ namespace SteelSectionProbe.PipeNumbers
         private static readonly string[] PipelineHeaderNames =
         {
             "管线号", "管线编号", "管道号", "管道编号", "管线号码",
-            "LINENUMBER", "PIPENUMBER", "PIPENO"
+            "LINENUMBER", "LINENO", "LINEIDENTIFICATION", "PIPENUMBER", "PIPENO"
         };
 
         private static readonly string[] PipelineHeaderContains =
@@ -127,9 +127,13 @@ namespace SteelSectionProbe.PipeNumbers
                 List<string> sharedStrings = ReadSharedStrings(zip);
                 foreach (SheetEntry sheet in ReadSheetEntries(zip))
                 {
-                    List<List<string>> rows = ReadSheetRows(zip, sheet.EntryPath, sharedStrings);
+                    List<List<string>> rows = ReadSheetRows(zip, sheet.EntryPath, sharedStrings, out var numbers);
                     if (rows.Count == 0) continue;
-                    tables.Add(BuildTable(rows, '\t', sheet.Name));
+                    PipeTableHeaders.Flatten(rows, numbers);
+                    var parsed = BuildTable(rows, '\t', sheet.Name);
+                    int first = parsed.HeaderRowIndex + 1;
+                    if (first < numbers.Count) parsed.FirstDataRow = numbers[first];
+                    tables.Add(parsed);
                 }
             }
 
@@ -665,13 +669,27 @@ namespace SteelSectionProbe.PipeNumbers
         }
 
         private static List<List<string>> ReadSheetRows(ZipArchive zip, string entryPath,
-            List<string> sharedStrings)
+            List<string> sharedStrings, out List<int> numbers)
         {
+            numbers = new List<int>();
             var rows = new List<List<string>>();
             XDocument sheet = LoadXml(zip, entryPath);
             if (sheet == null) return rows;
+            var groups = new Dictionary<int, List<(int Left, int Right)>>();
+            foreach (var merge in sheet.Descendants(MainNs + "mergeCell"))
+            {
+                string[] span = ((string)merge.Attribute("ref") ?? "").Split(':');
+                if (span.Length != 2) continue;
+                int left = GetColumnIndex(span[0]), right = GetColumnIndex(span[1]);
+                if (left < 0 || right <= left || right >= 16384 ||
+                    !int.TryParse(System.Text.RegularExpressions.Regex.Replace(span[0], "^[A-Za-z]+", ""), out int row)) continue;
+                if (!groups.TryGetValue(row, out var spans)) groups[row] = spans = new List<(int Left, int Right)>();
+                spans.Add((left, right));
+            }
+            int physical = 0;
             foreach (XElement rowElement in sheet.Descendants(MainNs + "row"))
             {
+                physical = (int?)rowElement.Attribute("r") ?? physical + 1;
                 var cells = new List<string>();
                 int nextColumn = 0;
                 foreach (XElement cell in rowElement.Elements(MainNs + "c"))
@@ -684,7 +702,20 @@ namespace SteelSectionProbe.PipeNumbers
                     else cells[column] = value;
                     nextColumn = column + 1;
                 }
-                if (cells.Count > 0) rows.Add(cells);
+                if (AllEmpty(cells)) continue;
+                if (rows.Count < 60 && groups.TryGetValue(physical, out var ranges) && PipeTableHeaders.NumberColumn(cells) >= 0)
+                {
+                    foreach (var span in ranges)
+                    {
+                        string label = CellAt(cells, span.Left);
+                        if (PipeTableHeaders.Quantity(label) == null) continue;
+                        while (cells.Count <= span.Right) cells.Add("");
+                        for (int c = span.Left + 1; c <= span.Right; c++)
+                            if (string.IsNullOrWhiteSpace(cells[c])) cells[c] = label;
+                    }
+                }
+                numbers.Add(physical);
+                rows.Add(cells);
             }
             return rows;
         }

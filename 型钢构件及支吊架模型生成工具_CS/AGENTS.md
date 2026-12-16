@@ -1,5 +1,13 @@
 # 型钢构件及支吊架模型生成工具：AI 与开发者协作规范
 
+2026-12-16 属性同步按管线号分组显示，未匹配和无编号记录不进入同步明细及计数，纯参考或被引用的管线不生成明细并按号提示跳过数，混合重号仍阻止写入。其他页签不变。
+
+2026-12-16 管线同步新增可记忆备份路径、空值及零值模式、最大压力和 From/To 文字。PID_DOC_NO 是计算属性，仅核对，不允许强制写入或隐式创建文档关系。
+
+2026-12-16 Excel 管线表识别：PipeTableHeaders 合并中英文分层表头，保留物理行号并按唯一名称预选列。4008 原始工作簿离线验证第 8 行开始、4 条完整编号，P/S/Q/T/AA 分别为操作压力、操作温度、设计压力、设计温度、试验压力。Barg × 100，bar 未注明基准需确认，绝压不写。
+
+2026-12-16 管道号清单新增属性同步，开发前基线 00271de。PipeSyncPlan 负责列校验、差异和快照核验，OpenPlantPipeSync 负责活动模型检查、ChangeSet、撤销与回读，PipeNumbersWindow.Sync 负责映射、确认和原值备份。仅逻辑管线，禁止用统计汇总或参考实例写入。离线检查 Development/PipeNumbersCheck，宿主验收见 Docs/管道号清单.md。
+
 2026-12-16 1.1.6：首页版本号进入的关于页与管件阀门外形管理共用 UI/Prototype/PluginLoadStatusCard。可见时每 2 秒只读核验加载版本和工作集 DLL，隐藏或卸载时停止。路径区分实际加载文件、工作集根目录与工作集 DLL。
 
 2026-12-15 管道号清单增强（复制、Excel 导入、人工选列、统计页签与页签样式）：管线号支持右键/快捷键复制：模型管线与对比结果表格右键“复制当前管线号”（Ctrl+C）、“复制可见管线号列表”（Ctrl+Shift+C），未编号行跳过；WPF 临时 harness 验证当前行 L-200、可见 4 行写入剪贴板。管线表导入支持 `.xlsx/.xlsm`（直接读 OOXML：workbook/relationships/sharedStrings/worksheet，含 inlineStr；不启动 Excel、不依赖第三方库）与 CSV/TXT；旧 `.xls` 提示另存。CSV 保留 GBK/UTF-8/UTF-16、引号、标题行与列识别；新增按样值自动找列（排除文件名/非管线号）与人工选列窗口（`PipeNumberColumnPickerWindow`，列/表头/前 3 示例值；自动失败弹出，已载入后“指定列…”可重选），并显示工作表/列名/人工标记。解析器重构为 grid → `BuildTable`；`PipeNumberTable` 增加 NeedsColumnSelection/NumberColumnManual/SheetName/GetColumnOptions，`ApplyNumberColumn` 重算空号/重复；`ParseXlsx` 多表时选检测到管线号且号数最多的工作表。对比服务保持按号唯一、使用全部模型行、未编号排除、表格重复/空号提示；导出对比汇总新增“管线号列/表格工作表”。新增统计页签：5 张数字卡、表格进度/模型构成进度条、缺口分布前 8 系列条形图、指标明细表、按系列统计表（匹配率与缺口徽标）；统计基于全部对比结果，不受搜索/筛选影响。页签栏改为表头条 + 选中项蓝色下划线，字号 13、无间隙；来源/对比筛选按页签显隐，统计页签隐藏搜索并显示统计范围。验证：PipeNumbersCheck 24 条全过（新增人工选列、未知/无表头样例值、Excel 多工作表/共享字符串、统计服务/GapText）；授权/无授权 Release 均 0 警告 0 错误；用 openpyxl 从实际 CSV 生成含 3 张表/共享字符串的 xlsx，应用解析 67 行/67 唯一、选中“管线表”/“管线号”，与当前扫描日志对比自洽并导出；WPF 渲染默认 1180×720、最小 900×540 及人工选列窗口，核对来源/对比筛选计数与统计页；剪贴板复制测试通过。已部署 UsersPlugins；备份 `UsersPlugins.backup-20261215-144526`（旧 DLL SHA256=F607E9FD1AE4F22F4A27E138E5049C7840017F86D21114267CF63773CBB3DE5D），新 DLL SHA256=4F121705D4CA17A14310AAB124B8CC2D93C73E47776F44334D6EA9778BF3431A，PDB SHA256=4FECBA3A3C3443499B4E62477BA66064D80244E3F07DF3C85D4D6035B03A49EC；部署时确认 OPM 未运行且无 Zone.Identifier。仍需 OPM 宿主实测：右键菜单/快捷键、真实 CSV/xlsx 文件对话框、人工选列弹窗、统计页滚动与刷新、真实模型计数。已知边界：xlsx 不解析日期/样式、多工作表只自动选不提供人工切换、.xls 不支持。

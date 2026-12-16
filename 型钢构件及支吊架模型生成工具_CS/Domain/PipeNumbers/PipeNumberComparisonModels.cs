@@ -35,6 +35,7 @@ namespace SteelSectionProbe.PipeNumbers
         internal string FileName { get; set; }
         internal string SheetName { get; set; }
         internal char Delimiter { get; set; }
+        internal int FirstDataRow { get; set; }
         internal int HeaderRowIndex { get; set; }
         internal int NumberColumnIndex { get; set; }
         internal bool NeedsColumnSelection { get; set; }

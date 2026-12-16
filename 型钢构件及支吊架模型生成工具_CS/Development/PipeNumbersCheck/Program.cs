@@ -620,6 +620,177 @@ namespace SteelSectionProbe.PipeNumbersCheck
                 AssertEqual("已对齐", aligned.GapText, "对齐系列说明");
             }));
 
+            var pressure = new PipeSyncField("操作压力", "P", true, 1, "MPa(G)");
+            var temperature = new PipeSyncField("操作温度", "T", false, 2, "℃");
+            var fields = new List<PipeSyncField> { pressure, temperature };
+            cases.Add(new TestCase("同步：表压换算、零值保护、只补空值、覆盖", delegate
+            {
+                var table = PipeNumberTableParser.ParseText("管线号,操作压力(MPa),操作温度\nL-100,0.6,80");
+                var target = new PipeSyncTarget { Number = " l-100 ", Id = "A" };
+                target.Values["P"] = null;
+                target.Values["T"] = 0;
+                var rows = PipeSyncPlan.Build(table, fields, new[] { target }, PipeWriteMode.EmptyOnly);
+                Assert(rows[0].Allowed && rows[0].Next == 600 && !rows[1].Allowed, "仅补空值");
+                rows = PipeSyncPlan.Build(table, fields, new[] { target }, PipeWriteMode.Overwrite);
+                Assert(rows[1].Allowed && rows[1].Next == 80, "覆盖已有值");
+                PipeSyncPlan.Verify(rows, new[] { target }, false);
+                target.Values["P"] = 600;
+                target.Values["T"] = 80;
+                PipeSyncPlan.Verify(rows, new[] { target }, true);
+                ExpectBlocked(() => PipeSyncPlan.Verify(rows, new[] { target }, false));
+                target.Id = "B";
+                ExpectBlocked(() => PipeSyncPlan.Verify(rows, new[] { target }, true));
+            }));
+            cases.Add(new TestCase("同步：重号、参考、缺失、空白和非法输入均不可写", delegate
+            {
+                var table = PipeNumberTableParser.ParseText("管线号,压力,温度\nL-1,1,80\nl-1,2,70\nL-2,1,50\nL-3,1,60\nL-4,,NaN\nL-5,1,60\nL-6,3bar,-300");
+                var targets = new List<PipeSyncTarget>();
+                foreach (var n in new[] { 1, 2, 2, 3, 4, 6 })
+                {
+                    var target = new PipeSyncTarget { Number = "L-" + n, Id = targets.Count.ToString(), Block = n == 3 ? "参考" : null };
+                    target.Values["P"] = target.Values["T"] = null;
+                    targets.Add(target);
+                }
+                var rows = PipeSyncPlan.Build(table, fields, targets, PipeWriteMode.Overwrite);
+                Assert(rows.Count == 12 && !rows.Any(r => r.Allowed || r.Number == "L-5"), "不应产生写入");
+                foreach (string status in new[] { "表格重号", "模型重号", "参考", "空白跳过", "数值无效" })
+                    Assert(rows.Any(r => r.Status == status), status);
+            }));
+            cases.Add(new TestCase("同步：拒绝绝压、混用单位、重复映射", delegate
+            {
+                ExpectBlocked(() => pressure.Validate("操作压力 MPa(a)"));
+                ExpectBlocked(() => pressure.Validate("压力 kPa"));
+                ExpectBlocked(() => temperature.Validate("操作温度 °F"));
+                var table = PipeNumberTableParser.ParseText("管线号,压力\nL-1,1");
+                ExpectBlocked(() => PipeSyncPlan.Build(table, new List<PipeSyncField>{pressure, pressure}, new PipeSyncTarget[0], PipeWriteMode.Overwrite));
+            }));
+            cases.Add(new TestCase("Excel：合并双语表头、筛选行、正常值与设计值、Barg 换算", delegate
+            {
+                string path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".xlsx");
+                try
+                {
+                    CreateTestXlsx(path);
+                    using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))
+                    {
+                        zip.GetEntry("xl/worksheets/sheet2.xml").Delete();
+                        AddZipEntry(zip, "xl/worksheets/sheet2.xml",
+                            "<worksheet xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'><sheetData>"
+                            + "<row r='1'><c r='A1' t='str'><v>项目标题</v></c></row>"
+                            + "<row r='3'><c r='A3' t='str'><v>管道编号</v></c><c r='C3' t='str'><v>Line Identification管道编号</v></c>"
+                            + "<c r='O3' t='str'><v>Pressure 压力 BArg</v></c><c r='R3' t='str'><v>Temperature 温度 ℃</v></c>"
+                            + "<c r='Z3' t='str'><v>Pressure Test 现场试验</v></c></row>"
+                            + "<row r='4'><c r='F4' t='str'><v>Pipe No.</v></c>"
+                            + "<c r='O4' t='str'><v>Max. 最大</v></c><c r='P4' t='str'><v>Nor. 正常</v></c><c r='Q4' t='str'><v>Des. 设计</v></c>"
+                            + "<c r='R4' t='str'><v>Max.</v></c><c r='S4' t='str'><v>Nor.</v></c><c r='T4' t='str'><v>Des.</v></c>"
+                            + "<c r='Z4' t='str'><v>Medium 介质</v></c><c r='AA4' t='str'><v>Press 压力 (Barg)</v></c>"
+                            + "<c r='AB4' t='str'><v>Leak.Test 是否泄漏试验</v></c></row>"
+                            + "<row r='7'><c r='A7'/><c r='T7'/></row>"
+                            + "<row r='8'><c r='A8' t='str'><v>4008-HV-CWR-0014-A1B-150-NI</v></c>"
+                            + "<c r='F8'><v>14</v></c><c r='O8'><v>3.6</v></c><c r='P8'><v>3</v></c>"
+                            + "<c r='Q8'><v>4.5</v></c><c r='S8'><v>45</v></c><c r='T8'><v>46</v></c>"
+                            + "<c r='AA8'><f>1.5*Q8</f><v>6.75</v></c></row>"
+                            + "</sheetData><mergeCells><mergeCell ref='A3:A6'/><mergeCell ref='C3:H3'/>"
+                            + "<mergeCell ref='O3:Q3'/><mergeCell ref='R3:T3'/><mergeCell ref='Z3:AB3'/></mergeCells></worksheet>");
+                    }
+                    var table = PipeNumberTableParser.ParseXlsx(path);
+                    AssertEqual(8, table.FirstDataRow, "首行");
+                    AssertEqual(0, table.NumberColumnIndex, "完整编号 A 列");
+                    AssertEqual(1, table.DataRowCount, "子表头不计入数据");
+                    AssertEqual("4008-HV-CWR-0014-A1B-150-NI", table.Rows[0].Number, "完整编号");
+                    var properties = new[] { "操作压力", "设计压力", "操作温度", "设计温度", "试验压力" };
+                    var expected = new[] { 15, 16, 18, 19, 26 };
+                    var mapped = new List<PipeSyncField>();
+                    var target = new PipeSyncTarget { Number = table.Rows[0].Number, Id = "demo" };
+                    for (int i = 0; i < properties.Length; i++)
+                    {
+                        int column = PipeTableHeaders.UniqueColumn(table.Headers, properties[i]);
+                        AssertEqual(expected[i], column, properties[i]);
+                        bool isPressure = properties[i].EndsWith("压力");
+                        string unit = isPressure ? PipeTableHeaders.SuggestedUnit(table.Headers[column]) : "℃";
+                        mapped.Add(new PipeSyncField(properties[i], properties[i], isPressure, column, unit));
+                        target.Values[properties[i]] = null;
+                    }
+                    var plan = PipeSyncPlan.Build(table, mapped, new[] { target }, PipeWriteMode.EmptyOnly);
+                    Assert(plan.Select(r => r.Next.Value).SequenceEqual(new double[] { 300, 450, 45, 46, 675 }), "核对转换结果");
+                    ExpectBlocked(() => mapped[0].Validate(table.Headers[14]));
+                }
+                finally { if (File.Exists(path)) File.Delete(path); }
+            }));
+            cases.Add(new TestCase("单位：bar 需确认表压、拒绝绝压和错配、重名不自动选", delegate
+            {
+                var bar = new PipeSyncField("操作压力", "P", true, 1, "bar(G)");
+                bar.Validate("操作压力 BAr");
+                Assert(PipeTableHeaders.SuggestedUnit("压力 BAR") == null, "bar 未注明表压");
+                AssertEqual("bar(G)", PipeTableHeaders.SuggestedUnit("压力 Bar (g)"), "表压");
+                ExpectBlocked(() => bar.Validate("操作压力 bar(a)"));
+                ExpectBlocked(() => bar.Validate("操作压力 mbar"));
+                ExpectBlocked(() => pressure.Validate("操作压力 barg"));
+                AssertEqual(-1, PipeTableHeaders.UniqueColumn(new[]{"操作压力","正常压力"}, "操作压力"), "歧义列");
+            }));
+            cases.Add(new TestCase("同步：补零模式保护非零与文字，最大压力独立换算，图号只读", delegate
+            {
+                var table = PipeNumberTableParser.ParseText("管线号,最大压力 Barg,操作压力 Barg,From 起点,To 终点,P&ID No. P&ID号\nL-100,3.6,3,EQ-01,EQ-02,PID-01");
+                var selected = new List<PipeSyncField> {
+                    new PipeSyncField("最大压力","MAXIMUM_PRESSURE",true,1,"bar(G)"),
+                    new PipeSyncField("操作压力","NORMAL_OPERATING_PRESSURE",true,2,"bar(G)"),
+                    new PipeSyncField("起点","FROM_COMPONENT",false,3,"—"),
+                    new PipeSyncField("终点","TO_COMPONENT",false,4,"—"),
+                    new PipeSyncField("PID图号","PID_DOC_NO",false,5,"—")
+                };
+                foreach (var f in selected)
+                    AssertEqual(f.Column, PipeTableHeaders.UniqueColumn(table.Headers, f.Name), f.Name);
+                var t = new PipeSyncTarget { Id = "one", Number = "L-100" };
+                t.Values["MAXIMUM_PRESSURE"] = 0;
+                t.Values["NORMAL_OPERATING_PRESSURE"] = 22;
+                t.TextValues["FROM_COMPONENT"] = null;
+                t.TextValues["TO_COMPONENT"] = "0";
+                t.TextValues["PID_DOC_NO"] = "PID_DOC_NO";
+                var rows = PipeSyncPlan.Build(table, selected, new[]{t}, PipeWriteMode.EmptyOrZero);
+                Assert(rows[0].Next == 360 && rows[0].Allowed && !rows[1].Allowed, "只补数值零");
+                Assert(rows[2].Allowed && (string)rows[2].NextValue == "EQ-01" && !rows[3].Allowed, "填空、保留文字 0");
+                Assert(!rows[4].Allowed && rows[4].NextValue == null, "PID 只读");
+                var writes = rows.Where(r => r.Allowed).ToList();
+                PipeSyncPlan.Verify(writes, new[]{t}, false);
+                t.Values["MAXIMUM_PRESSURE"] = 360;
+                t.TextValues["FROM_COMPONENT"] = "EQ-01";
+                PipeSyncPlan.Verify(writes, new[]{t}, true);
+                t.TextValues["FROM_COMPONENT"] = "changed";
+                ExpectBlocked(() => PipeSyncPlan.Verify(writes, new[]{t}, true));
+                rows = PipeSyncPlan.Build(table, selected, new[]{t}, PipeWriteMode.Overwrite);
+                Assert(rows[2].Allowed && rows[3].Allowed && !rows[4].Allowed, "覆盖不写 PID");
+            }));
+            cases.Add(new TestCase("同步：只跳过参考管线，混合同号保持锁定，全部参考不生成明细", delegate
+            {
+                var table = PipeNumberTableParser.ParseText("管线号,操作压力(MPa),操作温度\nL-100,0.6,80\nL-200,0.4,30");
+                var active = new PipeSyncTarget { Number = "L-100", Id = "A" };
+                active.Values["P"] = active.Values["T"] = null;
+                var reference = new PipeSyncTarget { Number = " l-200 ", Id = "R", IsReference = true };
+                var targets = new List<PipeSyncTarget> { active, reference };
+                var rows = PipeSyncPlan.BuildPreview(table, fields, targets, PipeWriteMode.Overwrite, out int skipped);
+                Assert(skipped == 1 && rows.Count == 2 && rows.All(r => r.GroupKey == "L-100" && r.Allowed), "按管线跳过");
+                active.IsReference = true;
+                ExpectBlocked(() => PipeSyncPlan.Verify(rows, targets, false));
+                rows = PipeSyncPlan.BuildPreview(table, fields, targets, PipeWriteMode.Overwrite, out skipped);
+                Assert(skipped == 2 && rows.Count == 0, "全部参考");
+                active.IsReference = false;
+                targets.Add(new PipeSyncTarget { Number = "L-100", Id = "R2", IsReference = true });
+                rows = PipeSyncPlan.BuildPreview(table, fields, targets, PipeWriteMode.Overwrite, out skipped);
+                Assert(skipped == 1 && rows.Count == 2 && rows.All(r => !r.Allowed && r.Status == "模型重号"), "混合重号");
+            }));
+            cases.Add(new TestCase("同步：未匹配管线不生成属性明细，对比仍保留表格独有管线", delegate
+            {
+                var table = PipeNumberTableParser.ParseText("管线号,操作压力(MPa),操作温度\nL-100,1,80\nL-200,2,90\nL-200,3,95");
+                var targets = new List<PipeSyncTarget>();
+                var rows = PipeSyncPlan.BuildPreview(table, fields, targets, PipeWriteMode.EmptyOnly, out int skipped);
+                Assert(rows.Count == 0 && skipped == 0, "全部未匹配时不显示属性，也不计为参考");
+                var active = new PipeSyncTarget { Number = "l-100", Id = "A" };
+                active.Values["P"] = active.Values["T"] = null;
+                targets.Add(active);
+                rows = PipeSyncPlan.BuildPreview(table, fields, targets, PipeWriteMode.EmptyOnly, out skipped);
+                Assert(rows.Count == 2 && rows.All(r => r.Number == "L-100" && r.Allowed), "仅保留匹配管线");
+                var comparison = PipeNumberComparisonService.Compare(new PipeNumberQueryResult(), table);
+                Assert(comparison.TableOnlyCount == 2 && table.Rows.Count == 3, "不改变原表和其他页签");
+            }));
             return cases;
         }
 
@@ -768,6 +939,13 @@ namespace SteelSectionProbe.PipeNumbersCheck
                 item => string.Equals(item.Number, number, StringComparison.Ordinal));
             if (row == null) throw new Exception("找不到对比行：" + number);
             return row;
+        }
+
+        private static void ExpectBlocked(Action action)
+        {
+            try { action(); }
+            catch (InvalidOperationException) { return; }
+            throw new Exception("应阻止此操作");
         }
 
         private static void Assert(bool condition, string message)

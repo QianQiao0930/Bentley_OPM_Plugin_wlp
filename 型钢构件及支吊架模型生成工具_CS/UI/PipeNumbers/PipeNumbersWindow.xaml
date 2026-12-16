@@ -169,12 +169,12 @@
             <StackPanel>
                 <TextBlock Text="管道号清单" FontSize="18" FontWeight="SemiBold"
                            Foreground="{StaticResource InkBrush}"/>
-                <TextBlock Text="只读 · 官方管线管理器口径（活动模型 + 全部参考） · 支持管线表对比与统计 · 右键可复制管线号"
+                <TextBlock Text="清单包含活动模型与参考文件 · 属性同步仅写入活动模型 · 右键可复制管线号"
                            FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/>
             </StackPanel>
         </StackPanel>
 
-        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,0,10">
+        <Border x:Name="ModelSummary" Grid.Row="1" Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,0,10">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -206,7 +206,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="2" Margin="0,0,0,8">
+        <Grid x:Name="FilterBar" Grid.Row="2" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -693,6 +693,111 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"/>
                 </Grid>
+            </TabItem>
+            <TabItem Header="属性同步" Style="{StaticResource PipeTabStyle}">
+                <DockPanel Margin="0,8,0,0">
+                    <Expander x:Name="MappingPanel" DockPanel.Dock="Top" Header="表格列映射" IsExpanded="True" Margin="0,0,0,4">
+                        <UniformGrid x:Name="SyncColumns" Columns="5" Margin="0,4,0,0"/>
+                    </Expander>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,2,8,4">
+                        <TextBlock Text="备份目录" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Button DockPanel.Dock="Right" Content="选择目录…" Click="ChooseBackup" Margin="8,0,0,0"
+                                Style="{StaticResource SecondaryButtonStyle}"/>
+                        <TextBox x:Name="BackupPath" IsReadOnly="True" VerticalContentAlignment="Center"
+                                 ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                    </DockPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,8">
+                        <TextBlock Text="表格压力单位" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="PressureUnit" Width="106" Margin="6,0,12,0" SelectedIndex="0" SelectionChanged="SyncChanged">
+                            <ComboBoxItem Content="请选择"/>
+                            <ComboBoxItem Content="MPa(G)"/>
+                            <ComboBoxItem Content="kPa(G)"/>
+                            <ComboBoxItem Content="bar(G)"/>
+                        </ComboBox>
+                        <TextBlock Text="写入模式" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="WriteMode" Width="150" SelectedIndex="0" Margin="6,0,10,0" SelectionChanged="SyncChanged">
+                            <ComboBoxItem Content="仅补充空值"/>
+                            <ComboBoxItem Content="补充空值及零值" ToolTip="仅替换数值 0 和空值，已有文字和非零数值保留"/>
+                            <ComboBoxItem Content="覆盖已有值"/>
+                        </ComboBox>
+                        <Button Content="检查差异" Style="{StaticResource SecondaryButtonStyle}" Click="PreviewSync"/>
+                        <Button x:Name="ExportSyncButton" Content="导出明细…" Style="{StaticResource SecondaryButtonStyle}" Click="ExportSync" IsEnabled="False" Margin="6,0"/>
+                        <Button x:Name="ApplySelected" Content="写入选中项" Style="{StaticResource SecondaryButtonStyle}" Click="ApplySync" IsEnabled="False"/>
+                        <Button x:Name="ApplyAll" Content="写入全部待改项" Style="{StaticResource PrimaryButtonStyle}" Click="ApplySync" IsEnabled="False" Margin="6,0,0,0"/>
+                    </WrapPanel>
+                    <TextBlock DockPanel.Dock="Top" x:Name="SyncInfo" TextWrapping="Wrap" MaxHeight="36" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,0,0,6"
+                               Text="请载入管线表并指定属性列。温度使用 ℃，所有压力列须使用同一表压单位。"/>
+                    <TextBlock x:Name="ReferenceNotice" DockPanel.Dock="Top" Visibility="Collapsed"
+                               TextWrapping="Wrap" Margin="0,0,0,6" Foreground="#905108"/>
+                    <DataGrid x:Name="SyncGrid" Style="{StaticResource PipeGridStyle}" SelectionMode="Extended"
+                              CanUserSortColumns="False" VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                              VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.ScrollChanged="SyncScrolled"
+                              RowHeight="NaN" MinRowHeight="30">
+                        <DataGrid.Resources>
+                            <Style x:Key="SyncValue" TargetType="TextBlock">
+                                <Setter Property="TextWrapping" Value="Wrap"/>
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                            </Style>
+                        </DataGrid.Resources>
+                        <DataGrid.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.ContainerStyle>
+                                    <Style TargetType="GroupItem">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="GroupItem">
+                                                    <Border BorderBrush="#C9D8E8" BorderThickness="0,0,0,1">
+                                                        <Grid>
+                                                            <ItemsPresenter/>
+                                                            <Border HorizontalAlignment="Left" Width="256"
+                                                                    Background="#F4F8FD" BorderBrush="#DCE5EF" BorderThickness="0,0,1,0"
+                                                                    Padding="8,0" IsHitTestVisible="False" SizeChanged="NumberCellResized"
+                                                                    Loaded="NumberCellLoaded" Unloaded="NumberCellUnloaded">
+                                                                <TextBlock Text="{Binding Items[0].Number}" TextWrapping="Wrap"
+                                                                           FontWeight="SemiBold" Foreground="#184775" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </Grid>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </GroupStyle.ContainerStyle>
+                            </GroupStyle>
+                        </DataGrid.GroupStyle>
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource PipeGridCellStyle}">
+                                <Setter Property="ToolTip" Value="{Binding Content.Text, RelativeSource={RelativeSource Self}}"/>
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="管线号" Width="256" CanUserResize="False">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><Border Background="Transparent"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="属性" Binding="{Binding Property}" Width="*" MinWidth="90"/>
+                            <DataGridTextColumn Header="表格原值" Binding="{Binding Input}" Width="1.6*" MinWidth="102" ElementStyle="{StaticResource SyncValue}"/>
+                            <DataGridTextColumn Header="模型原值" Binding="{Binding OldValue}" Width="1.6*" MinWidth="102" ElementStyle="{StaticResource SyncValue}"/>
+                            <DataGridTextColumn Header="拟写入值" Binding="{Binding NextValue}" Width="1.6*" MinWidth="102" ElementStyle="{StaticResource SyncValue}"/>
+                            <DataGridTextColumn Header="模型单位" Binding="{Binding Unit}" Width="78"/>
+                            <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="1.5*" MinWidth="126">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                        <Setter Property="Foreground" Value="#AD3B25"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Allowed}" Value="True"><Setter Property="Foreground" Value="#175CD3"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}" Value="一致"><Setter Property="Foreground" Value="#087D51"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}" Value="保留原值"><Setter Property="Foreground" Value="#627489"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}" Value="空白跳过"><Setter Property="Foreground" Value="#627489"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
             </TabItem>
         </TabControl>
 
