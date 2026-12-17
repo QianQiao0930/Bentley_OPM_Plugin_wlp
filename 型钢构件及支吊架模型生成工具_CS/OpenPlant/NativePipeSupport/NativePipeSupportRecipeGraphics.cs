@@ -22,6 +22,7 @@ namespace SteelSectionProbe
             switch (recipe.Code)
             {
                 case "A1": parts = A1ClampBuilder.Build(recipe.A1, center, axis); break;
+                case "J3": parts = J3Builder.Build(recipe.J3, center, axis); break;
                 case "U3": parts = U3ClampBuilder.Build(recipe.U3, center, axis); break;
                 case "A2": parts = A2ClampBuilder.Build(recipe.A2, center, axis); break;
                 case "A22": case "A24": parts = A22ClampBuilder.Build(recipe.A22, center, axis); break;

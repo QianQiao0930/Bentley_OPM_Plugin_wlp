@@ -271,7 +271,25 @@ namespace SteelSectionProbe
                     plan.PadSizeMm.ToString("0.###")+"×"+plan.PadSizeMm.ToString("0.###")+"×"+plan.PadThicknessMm.ToString("0.###"),0,1,"块",pipe);
             WriteRecords(element,entries);
         }
-        /// <summary>A1 U 型管卡：整组、U 型螺栓和四颗螺母；通板没有建模也不入清单。</summary>
+        /// <summary>J3 腹板按整板下料计数，建模时按贯通立板分段。</summary>
+        internal static void AttachJ3(Element element,J3Plan p)
+        {
+            var entries=new List<KeyValuePair<string,object[]>>();
+            var r=p.Row;
+            string type=J3Catalog.SupportType,tag=p.Number,pipe=p.PipeNumber;
+            AddEntry(entries,"PipeSupportAssembly_J3","Assembly",type,tag,"支吊架",tag,0,1,"套",pipe);
+            void Part(string key,string name,string spec,double length,int count)
+            {
+                AddEntry(entries,"PipeSupportComponent_J3_"+key,"Component",type,tag,name,spec,length,count,"件",pipe);
+            }
+            Part("BASE","底板",r.W+"×"+r.Base+" / Q235B",p.LengthMm,1);
+            Part("PAD","弧形垫板","Φ"+p.OutsideMm+"×"+r.Pad+" / 132° / "+p.Material,p.C,1);
+            Part("WEB","腹板","厚"+r.Web+" / "+p.Material,r.W-100,p.WebCenters.Length);
+            Part("RIB","立板","厚"+r.Rib+" / "+p.Material,p.LengthMm-50,p.RibCenters.Length);
+            Part("HOOK","吊钩","Φ12 示意",0,4);
+            WriteRecords(element,entries);
+        }
+
         internal static void AttachU3Clamp(Element element,U3ClampPlan p)
         {
             if(element==null||p==null)throw new ArgumentNullException("element");

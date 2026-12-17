@@ -76,7 +76,7 @@ namespace SteelSectionProbe
                     }
                     var tabs=page.FindName("PageTabs") as TabControl;
                     if(tabs!=null){tabs.SelectedIndex=1;Arrange(root);Check(((DataGrid)page.FindName("SummaryGrid")).Columns.Count==5,"消防全部统计列 "+pair.Item1); Check(((DataGrid)page.FindName("SummaryGrid")).Columns.Sum(c=>c.MinWidth)>((DataGrid)page.FindName("SummaryGrid")).ActualWidth,"统计列保持可读宽度并横向滚动 "+pair.Item1);Save(root,Path.Combine(output,pair.Item1+"-statistics-400-880.png"));tabs.SelectedIndex=0;Arrange(root);}
-                    string[] variants=pair.Item1=="pipe-clamp"?new[]{"A1Panel","A2Panel","A22Panel","A24Panel","E1Panel","K1Panel","T4Panel","L2Panel","U3Panel"}:pair.Item1=="vertical-pipe-support"?new[]{"TrunnionPanel","EarPlatePanel"}:new string[0];
+                    string[] variants=pair.Item1=="pipe-clamp"?new[]{"A1Panel","A2Panel","A22Panel","A24Panel","E1Panel","K1Panel","T4Panel","L2Panel","U3Panel","J3Panel"}:pair.Item1=="vertical-pipe-support"?new[]{"TrunnionPanel","EarPlatePanel"}:new string[0];
                     foreach(string variant in variants)
                     {
                         ShowPanels(page,variants,variant);Arrange(root);if(confirm!=null){var cp=confirm.TranslatePoint(new Point(),root);Check(cp.Y+confirm.ActualHeight<=833.1,"分型确认可见 "+variant);}
@@ -88,6 +88,20 @@ namespace SteelSectionProbe
                             Check(Math.Abs(material.ActualHeight-34)<.1&&material.ActualWidth>100,"材料输入沿用34高表单");
                             var position=material.TranslatePoint(new Point(),root);
                             Check(position.X>=0&&position.X+material.ActualWidth<=400,"材料输入不超窄面板边界");
+                            NativePanelLayoutChecks.Verify(root,page,Check);
+                        }
+                        if(variant=="J3Panel")
+                        {
+                            var kind=(ComboBox)page.FindName("KindCombo");
+                            kind.Items.Clear();kind.Items.Add("J3 大管焊接式管托（DN650～2000）");kind.SelectedIndex=0;
+                            var dn=(ComboBox)page.FindName("J3DnCombo");
+                            dn.Items.Clear();dn.Items.Add("DN1600  |  Φ1626");dn.SelectedIndex=0;
+                            var material=(ComboBox)page.FindName("J3MaterialCombo");
+                            material.Items.Clear();material.Items.Add("C1");material.SelectedIndex=0;
+                            ((TextBox)page.FindName("J3InsulationText")).Text="200";
+                            ((TextBox)page.FindName("J3DisplacementText")).Text="150";
+                            ((TextBlock)page.FindName("J3SpecText")).Text="DN1600 · Φ1626 · 保温 200 mm\nH 250 · 推荐 L 450 · 垫板 C 450 mm\n自动 L 450 mm · 单腹板 · J3-1600-250-450-C1";
+                            Arrange(root);
                             NativePanelLayoutChecks.Verify(root,page,Check);
                         }
                         if(variant=="U3Panel")
@@ -173,7 +187,7 @@ namespace SteelSectionProbe
                 foreach(string n in new[]{"U3SteelText","U3TopText","U3WallText","U3RubberText"})((TextBox)page.FindName(n)).Text=n=="U3SteelText"?"10":n=="U3TopText"?"25":n=="U3WallText"?"6":"3";
                 ((TextBlock)page.FindName("U3SpecText")).Text="U3-G-DN100-S1 / 承重/导向，两螺母一边一个，净间隙3 mm / 承重块100×50×10 / 06Cr19Ni10 / 长边沿立管焊接，焊高6 mm / EPDM3 mm，管温≤120°C";
             }
-            if(page is PipeClampPage) ShowPanels(page,new[]{"A1Panel","A2Panel","A22Panel","A24Panel","E1Panel","K1Panel","T4Panel","L2Panel","U3Panel"},"A1Panel");
+            if(page is PipeClampPage) ShowPanels(page,new[]{"A1Panel","A2Panel","A22Panel","A24Panel","E1Panel","K1Panel","T4Panel","L2Panel","U3Panel","J3Panel"},"A1Panel");
             if(page is VerticalPipeSupportPage) ShowPanels(page,new[]{"TrunnionPanel","EarPlatePanel"},"TrunnionPanel");
         }
         private static void ShowPanels(UserControl page,string[] names,string visible)

@@ -15,7 +15,7 @@ namespace SteelSectionProbe
         A22ColdTwoBolt=5,
         A24ColdFourBolt=6,
         L2ColdShoe=7,
-        U3BearingUBolt=8
+        U3BearingUBolt=8, J3Saddle=9
     }
 
     /// <summary>一种管夹的元数据：下拉标签、清单类型名与 ASCII 代号、组合单元名。</summary>
@@ -99,7 +99,11 @@ namespace SteelSectionProbe
                 Label="U3 带承重块的U形螺栓（1/2″~6″）",
                 SupportType=U3ClampCatalog.SupportType,SupportCode=U3ClampCatalog.CellName,
                 CellName=U3ClampCatalog.CellName,
-                Hint="点取立管或竖直辅助线，调整开口方向；承重块长边沿立管焊接，钢构另行提供。" }
+                Hint="点取立管或竖直辅助线，调整开口方向；承重块长边沿立管焊接，钢构另行提供。" },
+            new PipeClampType {
+                Kind=PipeClampKind.J3Saddle,Code="J3",Label="J3 大管焊接式管托（DN650～2000）",
+                SupportType=J3Catalog.SupportType,SupportCode=J3Catalog.CellName,CellName=J3Catalog.CellName,
+                Hint="按保温厚度推荐 H、按轴向位移推荐 L。手动 L 超过 600 mm 时使用双腹板。" }
         };
 
         internal static PipeClampType[] All { get { return Types; } }
@@ -122,7 +126,7 @@ namespace SteelSectionProbe
         internal static readonly double[] OutsideChoices=BuildOutsideChoices();
         private static double[] BuildOutsideChoices()
         {
-            return E1GuideCatalog.OutsideValues.Concat(PlasticOutsideChoices)
+            return E1GuideCatalog.OutsideValues.Concat(PlasticOutsideChoices).Concat(J3Catalog.Rows.Select(r=>r.Od))
                 .Distinct().OrderBy(x=>x).ToArray();
         }
 
@@ -144,6 +148,9 @@ namespace SteelSectionProbe
             {
                 case PipeClampKind.A1UBolt:
                     foreach(var row in A1ClampCatalog.All) candidates.Add(new KeyValuePair<int,double>(row.Dn,row.OutsideMm));
+                    break;
+                case PipeClampKind.J3Saddle:
+                    foreach(var row in J3Catalog.Rows) candidates.Add(new KeyValuePair<int,double>(row.Dn,row.Od));
                     break;
                 case PipeClampKind.U3BearingUBolt:
                     foreach(var row in U3ClampCatalog.Rows) candidates.Add(new KeyValuePair<int,double>(row.Dn,row.OutsideMm));
@@ -191,6 +198,7 @@ namespace SteelSectionProbe
         {
             switch(kind)
             {
+                case PipeClampKind.J3Saddle: return J3Catalog.Match(nominalMm);
                 case PipeClampKind.A1UBolt:
                 case PipeClampKind.U3BearingUBolt: return A1ClampCatalog.MatchDn(nominalMm);
                 case PipeClampKind.A2StandardTwoBolt: return A2ClampCatalog.MatchDn(nominalMm);

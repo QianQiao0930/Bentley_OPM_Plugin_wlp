@@ -9,6 +9,7 @@ namespace SteelSectionProbe
         internal string Code, CellName;
         internal double[] CenterMm, Axis;
         internal A1ClampPlan A1;
+        internal J3Plan J3;
         internal U3ClampPlan U3;
         internal A2ClampPlan A2;
         internal A22ClampPlan A22;
@@ -27,6 +28,7 @@ namespace SteelSectionProbe
                 switch (Code)
                 {
                     case "A1": return A1.Row.Dn;
+                    case "J3": return J3.Dn;
                     case "U3": return U3.Clamp.Row.Dn;
                     case "A2": return A2.Dn;
                     case "A22": case "A24": return A22.Dn;
@@ -47,6 +49,7 @@ namespace SteelSectionProbe
                 switch (Code)
                 {
                     case "A1": return Math.Max(1, A1.Row.D);
+                    case "J3": return J3.Height+J3.Radius;
                     case "U3": return Math.Max(1, U3.Clamp.Row.D + U3.BlockHeightMm);
                     case "A2": return Math.Max(1, A2.CylinderRadiusMm);
                     case "A22": case "A24": return Math.Max(1, A22.OuterRadiusMm);
@@ -87,13 +90,14 @@ namespace SteelSectionProbe
             }
             Finite(axisLength2);
             if (axisLength2 < 1e-18) throw new InvalidOperationException("原生管夹配方管轴无效。");
-            int plans = (A1 == null ? 0 : 1) + (U3 == null ? 0 : 1) + (A2 == null ? 0 : 1)
+            int plans = (A1 == null ? 0 : 1) + (J3 == null ? 0 : 1) + (U3 == null ? 0 : 1) + (A2 == null ? 0 : 1)
                 + (A22 == null ? 0 : 1) + (E1 == null ? 0 : 1) + (K1 == null ? 0 : 1) + (Shoe == null ? 0 : 1)
                 + (Vertical == null ? 0 : 1) + (Elbow == null ? 0 : 1);
             bool valid;
             switch (Code)
             {
                 case "A1": valid = A1?.Row != null; break;
+                case "J3": valid = J3 != null; J3?.Validate(); break;
                 case "U3": valid = U3?.Clamp?.Row != null; break;
                 case "A2": valid = A2 != null; break;
                 case "A22": case "A24": valid = A22 != null; break;

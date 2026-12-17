@@ -11,7 +11,7 @@ using Bentley.MstnPlatformNET;
 namespace SteelSectionProbe
 {
     /// <summary>
-    /// 放置管夹：一个入口承载 A1 / A2 / A22 / A24 / E1 / K1 / T4 / L2。A1 点位与开口方向分两步确定。
+    /// 放置管夹：一个入口承载 A1 / U3 / A2 / A22 / A24 / E1 / K1 / T4 / L2 / J3。A1 点位与开口方向分两步确定。
     /// </summary>
     internal partial class PipeClampPage : UserControl,IWorkspacePage
     {
@@ -30,7 +30,7 @@ namespace SteelSectionProbe
 
         public string PageId { get { return "pipe-clamp"; } }
         public string PageTitle { get { return "放置管夹"; } }
-        public string PageSubtitle { get { return "A1 · U3 · A2 · A22 · A24 管夹 · E1 · K1 导向限位 · T4 · L2 管托"; } }
+        public string PageSubtitle { get { return "A1 · U3 · A2 · A22 · A24 管夹 · E1 · K1 导向限位 · T4 · L2 · J3 管托"; } }
         public FrameworkElement View { get { return this; } }
 
         internal PipeClampPage()
@@ -65,10 +65,17 @@ namespace SteelSectionProbe
             L2DnCombo.ItemsSource=L2ShoeCatalog.DnChoices
                 .Select(dn=>T4ShoeCatalog.DnLabel(dn)).ToArray();
 
+            var last=PipeClampLastChoice.Load();
+            J3DnCombo.ItemsSource=J3Catalog.Rows.Select(r=>"DN"+r.Dn+"  |  Φ"+r.Od).ToArray();
+            J3MaterialCombo.ItemsSource=J3Catalog.Materials;
+            J3DnCombo.SelectedIndex=Clamp(last.J3DnIndex,0,J3Catalog.Rows.Length-1);
+            J3MaterialCombo.SelectedIndex=Clamp(last.J3MaterialIndex,0,J3Catalog.Materials.Length-1);
+            J3InsulationText.Text=last.J3Insulation;
+            J3DisplacementText.Text=last.J3Displacement;
+            J3LengthText.Text=last.J3Length;
             U3DnCombo.ItemsSource=U3ClampCatalog.Rows.Select(row=>"DN"+row.Dn+"  |  "+row.Nps).ToArray();
             U3ItemCombo.ItemsSource=new[]{"A · 承重/固定 · 两螺母在同一外侧","G · 承重/导向 · 两螺母一边一个"};
             U3MaterialCombo.ItemsSource=new[]{"C1 · 碳钢管","S · 不锈钢管 / 不锈钢螺栓","S1 · 不锈钢管 / EPDM · ≤120°C"};
-            var last=PipeClampLastChoice.Load();
             U3DnCombo.SelectedIndex=Clamp(last.U3DnIndex,0,U3ClampCatalog.Rows.Length-1);
             U3ItemCombo.SelectedIndex=Clamp(last.U3ItemIndex,0,1);
             U3MaterialCombo.SelectedIndex=Clamp(last.U3MaterialIndex,0,2);
@@ -204,6 +211,8 @@ namespace SteelSectionProbe
                         SetDnIndex(T4DnCombo,Array.IndexOf(T4ShoeCatalog.DnChoices,dn.Value));break;
                     case PipeClampKind.L2ColdShoe:
                         SetDnIndex(L2DnCombo,Array.IndexOf(L2ShoeCatalog.DnChoices,dn.Value));break;
+                    case PipeClampKind.J3Saddle:
+                        SetDnIndex(J3DnCombo,Array.FindIndex(J3Catalog.Rows,x=>x.Dn==dn.Value));break;
                     case PipeClampKind.U3BearingUBolt:
                         SetDnIndex(U3DnCombo,Array.FindIndex(U3ClampCatalog.Rows,x=>x.Dn==dn.Value));break;
                 }
@@ -217,7 +226,7 @@ namespace SteelSectionProbe
             bool custom=CustomOutsideCheck.IsChecked==true;
             CustomOutsideCombo.IsEnabled=custom;
             foreach(var combo in new[]{A1DnCombo,A2DnCombo,A22DnCombo,A24DnCombo,E1DnCombo,
-                K1DnCombo,T4DnCombo,L2DnCombo,U3DnCombo})
+                K1DnCombo,T4DnCombo,L2DnCombo,J3DnCombo,U3DnCombo})
                 combo.IsEnabled=!custom;
             double? outside=CustomOutsideMm();
             if(!custom)
@@ -273,6 +282,7 @@ namespace SteelSectionProbe
         private void UpdatePanelVisibility()
         {
             var kind=CurrentKind();
+            J3Panel.Visibility=kind==PipeClampKind.J3Saddle?Visibility.Visible:Visibility.Collapsed;
             U3Panel.Visibility=kind==PipeClampKind.U3BearingUBolt?Visibility.Visible:Visibility.Collapsed;
             A1Panel.Visibility=kind==PipeClampKind.A1UBolt?Visibility.Visible:Visibility.Collapsed;
             A2Panel.Visibility=kind==PipeClampKind.A2StandardTwoBolt?Visibility.Visible:Visibility.Collapsed;
@@ -311,6 +321,16 @@ namespace SteelSectionProbe
             {
                 switch(CurrentKind())
                 {
+                    case PipeClampKind.J3Saddle:
+                    {
+                        var j=J3Parameters();
+                        J3SpecText.Text="DN"+j.Dn+" · Φ"+j.OutsideMm+" · 保温 "+j.InsulationMm+" mm"+
+                            "\nH "+j.Height+" · 推荐 L "+j.Recommended+" · 垫板 C "+j.C+" mm"+
+                            "\n"+(string.IsNullOrWhiteSpace(J3LengthText.Text)?"自动":"手动")+" L "+j.LengthMm+
+                            " mm · "+(j.WebCenters.Length==1?"单":"双")+"腹板 · "+j.Number+
+                            (j.LengthMm<j.Recommended?"\n注意：指定长度小于位移推荐值。":"");
+                        break;
+                    }
                     case PipeClampKind.U3BearingUBolt:
                         U3RubberText.IsEnabled=U3MaterialCombo.SelectedIndex==2;
                         U3SpecText.Text=U3Parameters(0).Specification;
@@ -377,7 +397,7 @@ namespace SteelSectionProbe
             catch(Exception ex)
             {
                 string message="参数有误："+ex.Message;
-                U3SpecText.Text=message;A1SpecText.Text=message;A2SpecText.Text=message;A22SpecText.Text=message;
+                J3SpecText.Text=message;U3SpecText.Text=message;A1SpecText.Text=message;A2SpecText.Text=message;A22SpecText.Text=message;
                 A24SpecText.Text=message;E1SpecText.Text=message;
                 K1SpecText.Text=message;T4SpecText.Text=message;L2SpecText.Text=message;
                 T4SourceText.Text="请检查输入参数。";
@@ -392,6 +412,18 @@ namespace SteelSectionProbe
 
         private bool UsesOpeningDirection()
         {return CurrentKind()==PipeClampKind.A1UBolt||CurrentKind()==PipeClampKind.U3BearingUBolt;}
+        private J3Plan J3Parameters()
+        {
+            var pipe=selection!=null && selection.IsPipe?selection:null;
+            double? outside=CustomOutsideMm();
+            int panel=J3Catalog.Rows[Clamp(J3DnCombo.SelectedIndex,0,J3Catalog.Rows.Length-1)].Dn;
+            return J3Calculator.Calculate(CustomDnOrPanel(panel),outside.HasValue?null:pipe?.NominalMm,
+                outside??pipe?.OutsideMm,pipe?.InsulationMm??Number(J3InsulationText.Text,"保温厚度"),
+                Number(J3DisplacementText.Text,"轴向位移"),
+                string.IsNullOrWhiteSpace(J3LengthText.Text)?(double?)null:Number(J3LengthText.Text,"底板长度 L"),
+                J3MaterialCombo.SelectedItem as string,pipe?.PipeNumber);
+        }
+
         private U3ClampPlan U3Parameters(double angle)
         {
             if(selection!=null)U3ClampCalculator.ValidateAxis(selection.AxisX,selection.AxisY,selection.AxisZ);
@@ -587,6 +619,8 @@ namespace SteelSectionProbe
             try
             {
                 PipeClampLastChoice.Save(new PipeClampLastChoice.Data {
+                    J3DnIndex=J3DnCombo.SelectedIndex,J3MaterialIndex=J3MaterialCombo.SelectedIndex,
+                    J3Insulation=J3InsulationText.Text,J3Displacement=J3DisplacementText.Text,J3Length=J3LengthText.Text,
                     U3DnIndex=Math.Max(0,U3DnCombo.SelectedIndex),U3ItemIndex=Math.Max(0,U3ItemCombo.SelectedIndex),
                     U3MaterialIndex=Math.Max(0,U3MaterialCombo.SelectedIndex),
                     U3Steel=U3SteelText.Text,U3Top=U3TopText.Text,U3Rubber=U3RubberText.Text,U3Wall=U3WallText.Text,
@@ -766,7 +800,13 @@ namespace SteelSectionProbe
                 {
                     DPoint3d center; DVector3d axis;
                     Frame(selection,out center,out axis);
-                    if(kind==PipeClampKind.A2StandardTwoBolt)
+                    if(kind==PipeClampKind.J3Saddle)
+                    {
+                        var plan=J3Parameters();
+                        preview.ShowJ3(plan,center,axis);
+                        PreviewText.Text="预览："+plan.Number;
+                    }
+                    else if(kind==PipeClampKind.A2StandardTwoBolt)
                     {
                         var plan=A2Plan();
                         preview.ShowA2(plan,center,axis);

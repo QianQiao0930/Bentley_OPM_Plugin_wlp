@@ -31,6 +31,10 @@ namespace SteelSectionProbe
             switch(kind)
             {
                 case PipeClampKind.A1UBolt:session.ShowA1(a1,c,axis);break;
+                case PipeClampKind.J3Saddle:
+                    World.Pipe.NominalMm=1600; World.Source["NOMINAL_DIAMETER"].DoubleValue=1600;
+                    session.ShowJ3(J3Calculator.Calculate(650,1600,null,200,150,750,"C1","P"),c,axis);
+                    break;
                 case PipeClampKind.U3BearingUBolt:session.ShowU3(new U3ClampPlan{Clamp=a1,Subitem="G",MaterialCode="C1",Number="U3-X"},c,axis);break;
                 case PipeClampKind.A2StandardTwoBolt:session.ShowA2(A2ClampCalculator.Calculate(new A2ClampParameters{MaterialCode=material},true,100,20),c,axis);break;
                 case PipeClampKind.A22ColdTwoBolt:session.ShowA22(ring,c,axis);break;
@@ -135,19 +139,20 @@ namespace SteelSectionProbe
                     var session=Preview(kind,true,scale,direction);World.SupportPointMmPerUnit=schemaUnit;BMECApi.Instance.DeferCommits=true;
                     DPoint3d[] expected;using(var proto=session.CreatePrototype())expected=proto.Geometry;
                     session.Confirm();
-                    Check(session.LastConfirmedNative&&!session.HasPreview,"九类别确认释放所有权 "+kind);
+                    Check(session.LastConfirmedNative&&!session.HasPreview,"十类别确认释放所有权 "+kind);
                     Check(World.Elements.Count==2&&World.Displays.Count==0,"只留下父管和一个原生根，无重复预览");
                     Check(World.Created.Instance.ClassDefinition.Name=="SSP_PIPE_CLAMP"&&World.Created.IsParametric,"使用正式参数化原生组件类");
                     string code=PipeClampCatalog.Type(kind).Code;
                     Check(World.Created.Instance["NAME"].StringValue.StartsWith("SSPPC-"),"原生实例保留独立自动编号");
                     Check(World.Created.Instance["DESCRIPTION"].StringValue.All(ch=>ch>=32&&ch<=126),"ISO描述无中文缺字");
-                    Check(World.Created.Instance["NOMINAL_DIAMETER"].StringValue=="100","兼容支架位置类的字符串DN");
+                    Check(World.Created.Instance["NOMINAL_DIAMETER"].StringValue==(code=="J3"?"1600":"100"),"兼容支架位置类的字符串DN");
                     var element=World.Find(World.Created.Instance);
                     SameGeometry(expected,element.Geometry);
                     var record=new JavaScriptSerializer().Deserialize<NativePipeSupportRecord>(element.Metadata["Payload"].StringValue);
                     string json=World.Created.Instance["SSP_RECIPE"].StringValue;
                     var recipe=NativePipeSupportRecipeCodec.Decode(json);
-                    Check(recipe.Code==code&&recipe.Dn==100&&record.RecipeVersion==1,"持久配方类别/DN/版本正确");
+                    Check(recipe.Code==code&&recipe.Dn==(code=="J3"?1600:100)&&record.RecipeVersion==1,"持久配方类别/DN/版本正确");
+                    if(code=="J3") Check(recipe.J3.LengthMm==750 && recipe.J3.WebCenters.Length==2 && recipe.J3.Height==250,"J3 自定义长度与高度");
                     Check(NativePipeSupportRecipeCodec.Encode(recipe)==json,"完整计划含内部字段往返无损 "+kind);
                     var script=new NativePipeSupportComponent { BMECObject=new ParametricSetupValues { Source=World.Created.Instance } };
                     script.Setup();Check(script.HostCalls==0&&script.LengthCalls==0,"正式组件构造Setup不提前要求父管");

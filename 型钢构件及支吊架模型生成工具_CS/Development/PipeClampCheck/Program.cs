@@ -26,6 +26,7 @@ namespace SteelSectionProbe
             CheckCatalog();
             CheckCustomOutside();
             CheckA1();
+            CheckJ3();
             CheckU3();
             CheckA2();
             CheckA22();
@@ -120,6 +121,37 @@ namespace SteelSectionProbe
         }
 
         /// <summary>管夹的清单属性契约（中文类型名 + ASCII 代号）。</summary>
+        private static void CheckJ3()
+        {
+            Equal(J3Catalog.Rows.Length,18,"J3 表1");
+            foreach(var row in J3Catalog.Rows)
+            foreach(double b in new[]{0,125,126,175,176,225,226,275,276,325})
+            foreach(double s in new[]{0,100,101,150,151,200})
+            {
+                var p=J3Calculator.Calculate(650,row.Dn,null,b,s,null,"C1","P");
+                Equal(p.Height,b<=125?150:50*Math.Ceiling((b-125)/50)+150,"J3 H");
+                Equal(p.LengthMm,s<=100?300:s<=150?450:600,"J3 L");
+                Equal(p.C,Math.Max(row.Dn<=1700?450:600,p.LengthMm),"J3 C");
+                Equal(p.RibCenters.Length,row.Dn<1000?2:4,"J3 立板");
+                Equal(p.WebCenters.Length,1,"J3 单腹板");
+                Equal(PipeClampCatalog.MatchDnByOutside(PipeClampKind.J3Saddle,row.Od).Value,row.Dn,"J3 外径");
+                Check(p.RibCenters.Last()+row.Rib/2.0<row.W/2.0-50,"J3 腹板分段宽度");
+            }
+            var shortPlan=J3Calculator.Calculate(800,null,820,125,200,320,"C1","P");
+            Equal(shortPlan.LengthMm,320,"手动覆盖大于指定值的推荐长度");
+            Equal(shortPlan.Radius,420,"垫板按实测管外径建模");
+            Reject(()=>J3Calculator.Calculate(800,null,2032,0,0,null,"C1",""),"J3 DN外径不匹配");
+            var custom=J3Calculator.Calculate(2000,null,null,325,200,750,"S","P");
+            Equal(custom.Number,"J3-2000-350-750-S","J3 编号");
+            Equal(custom.WebCenters[1],275,"J3 双腹板");
+            Equal(custom.C,750,"J3 长垫板");
+            foreach(double l in new[]{299,double.NaN,double.PositiveInfinity})
+                Reject(()=>J3Calculator.Calculate(800,null,null,0,100,l,"C1",""),"J3 非法 L");
+            Reject(()=>J3Calculator.Calculate(800,2100,null,0,0,null,"C1",""),"J3 超规格");
+            Reject(()=>J3Calculator.Calculate(800,null,null,326,0,null,"C1",""),"J3 超厚");
+            Reject(()=>J3Calculator.Calculate(800,null,null,0,201,null,"C1",""),"J3 超位移");
+        }
+
         private static void CheckU3()
         {
             int count=0;
@@ -155,8 +187,8 @@ namespace SteelSectionProbe
         private static void CheckCatalog()
         {
             var types=PipeClampCatalog.All;
-            Equal(types.Length,9,"管夹类型数量");
-            string[] codes={"A2","E1","K1","T4","A1","A22","A24","L2","U3"};
+            Equal(types.Length,10,"管夹类型数量");
+            string[] codes={"A2","E1","K1","T4","A1","A22","A24","L2","U3","J3"};
             for(int i=0;i<types.Length;i++)
             {
                 Equal(types[i].Code,codes[i],codes[i]+" 编号前缀");

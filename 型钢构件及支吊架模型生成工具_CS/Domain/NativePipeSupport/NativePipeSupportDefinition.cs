@@ -48,6 +48,7 @@ namespace SteelSectionProbe
             switch (code)
             {
                 case "A1": name = "U-BOLT CLAMP"; break;
+                case "J3": name = "WELDED PIPE SADDLE"; break;
                 case "U3": name = "BEARING U-BOLT"; break;
                 case "A2": name = "STANDARD 2-BOLT CLAMP"; break;
                 case "A22": name = "COLD 2-BOLT CLAMP"; break;

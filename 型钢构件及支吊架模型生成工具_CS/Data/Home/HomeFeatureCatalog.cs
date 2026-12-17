@@ -78,7 +78,7 @@ namespace SteelSectionProbe
                 new FeatureDescriptor("hose-cabinet", "轻便消防水龙柜",
                     "P380 细节卷盘、DN25 接口和器材统计导出。", 67, HomeCategories.Modeling, "puzzle"),
                 new FeatureDescriptor("pipe-clamp", "放置管夹",
-                    "A1、U3、A2、A22、A24、E1、K1、T4、L2 管夹与管托。", 70, HomeCategories.Support, "clamp"),
+                    "A1、U3、A2、A22、A24、E1、K1、T4、L2、J3 管夹与管托。", 70, HomeCategories.Support, "clamp"),
                 new FeatureDescriptor("support-binding", "支吊架组合绑定",
                     "关联管夹、耳轴与承重支架，生成多行ISO引注。", 72, HomeCategories.Support, "link"),
                 new FeatureDescriptor("q1-small-pipe-support", "大管支撑小管",

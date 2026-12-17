@@ -12,7 +12,7 @@
             <RowDefinition Height="95"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <proto:PrototypeChrome Title="放置管夹" Code="A1…U3" Caption="HOME / 支吊架 / 参数设置 · 点取与预览" Icon="M5 3 H19 A2 2 0 0 1 21 5 V19 A2 2 0 0 1 19 21 H5 A2 2 0 0 1 3 19 V5 A2 2 0 0 1 5 3 Z M8 12 H16 M12 8 V16" Accent="#0E9F9A" IconBackground="#E6F6F5" IconBorder="#C7EAE8"/>
+        <proto:PrototypeChrome Title="放置管夹" Code="A1…J3" Caption="HOME / 支吊架 / 参数设置 · 点取与预览" Icon="M5 3 H19 A2 2 0 0 1 21 5 V19 A2 2 0 0 1 19 21 H5 A2 2 0 0 1 3 19 V5 A2 2 0 0 1 5 3 Z M8 12 H16 M12 8 V16" Accent="#0E9F9A" IconBackground="#E6F6F5" IconBorder="#C7EAE8"/>
         <Grid Grid.Row="1" Margin="16,12,10,12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -94,6 +94,22 @@
                                 <TextBox x:Name="A1MaterialCodeText" Text="C1" LostFocus="Parameter_Changed" Style="{StaticResource ModelInput}" ToolTip="按图集填写材料代码；只用于编号，不改变实体材质。"/>
                                 <TextBlock x:Name="A1SpecText" Foreground="{StaticResource InkBrush}" TextWrapping="Wrap" Margin="0,12,0,0"/>
                             </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="J3Panel" Visibility="Collapsed" Style="{StaticResource CardStyle}" Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="02 /  J3 大管焊接式管托" Style="{StaticResource SectionTitleStyle}"/>
+                            <TextBlock x:Name="J3SpecText" TextWrapping="Wrap" Foreground="#12645D" Margin="0,6,0,4"/>
+                            <TextBlock Text="公称直径（管道缺失时使用）" TextWrapping="Wrap" Margin="0,8,0,5"/>
+                            <ComboBox x:Name="J3DnCombo" SelectionChanged="Parameter_Changed" Style="{StaticResource ModelCombo}"/>
+                            <TextBlock Text="保温厚度（mm，管道缺失时使用）" TextWrapping="Wrap" Margin="0,8,0,5"/>
+                            <TextBox x:Name="J3InsulationText" LostFocus="Parameter_Changed" Style="{StaticResource ModelInput}"/>
+                            <TextBlock Text="轴向位移（mm，0～200）" TextWrapping="Wrap" Margin="0,8,0,5"/>
+                            <TextBox x:Name="J3DisplacementText" LostFocus="Parameter_Changed" Style="{StaticResource ModelInput}"/>
+                            <TextBlock Text="底板长度 L（mm，留空自动，最小 300）" TextWrapping="Wrap" Margin="0,8,0,5"/>
+                            <TextBox x:Name="J3LengthText" LostFocus="Parameter_Changed" Style="{StaticResource ModelInput}"/>
+                            <TextBlock Text="材料代码" TextWrapping="Wrap" Margin="0,8,0,5"/>
+                            <ComboBox x:Name="J3MaterialCombo" SelectionChanged="Parameter_Changed" Style="{StaticResource ModelCombo}"/>
                         </StackPanel>
                     </Border>
                     <Border x:Name="U3Panel" Visibility="Collapsed" Style="{StaticResource CardStyle}" Padding="0">

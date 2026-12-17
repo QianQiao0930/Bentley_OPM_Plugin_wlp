@@ -11,7 +11,7 @@ namespace SteelSectionProbe
     internal static class NativePipeSupportRecipeCodec
     {
         private static readonly Type[] types = { typeof(NativePipeSupportRecipe), typeof(A1ClampPlan), typeof(A1ClampRow),
-            typeof(U3ClampPlan), typeof(A2ClampPlan), typeof(A22ClampPlan), typeof(E1GuidePlan), typeof(E1GuideItem),
+            typeof(J3Plan), typeof(U3ClampPlan), typeof(A2ClampPlan), typeof(A22ClampPlan), typeof(E1GuidePlan), typeof(E1GuideItem),
             typeof(K1LimitPlan), typeof(T4ShoeLayout), typeof(T4ShoeBooleanLayout), typeof(VerticalPipeSupportPlan),
             typeof(ElbowTrunnionPlan), typeof(ElbowTrunnionParameters), typeof(ElbowTrunnionSelection), typeof(ElbowFrame), typeof(VectorMm) };
         private static FieldInfo[] Fields(Type type) { return type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic); }

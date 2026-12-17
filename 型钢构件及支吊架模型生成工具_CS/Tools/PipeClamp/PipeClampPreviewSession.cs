@@ -43,6 +43,7 @@ namespace SteelSectionProbe
         private A2ClampPlan a2Plan;
         private A22ClampPlan a22Plan;
         private A1ClampPlan a1Plan;
+        private J3Plan j3Plan;
         private U3ClampPlan u3Plan;
         private E1GuidePlan e1Plan;
         private K1LimitPlan k1Plan;
@@ -81,6 +82,12 @@ namespace SteelSectionProbe
             Replace(A1ClampBuilder.Build(plan,center,axis),A1ClampCatalog.CellName,
                 PipeClampKind.A1UBolt);
             a1Plan=plan;this.center=center;this.axis=axis;
+        }
+
+        internal void ShowJ3(J3Plan plan,DPoint3d center,DVector3d axis)
+        {
+            Replace(J3Builder.Build(plan,center,axis),J3Catalog.CellName,PipeClampKind.J3Saddle);
+            j3Plan=plan;this.center=center;this.axis=axis;
         }
 
         internal void ShowU3(U3ClampPlan plan,DPoint3d center,DVector3d axis)
@@ -162,6 +169,7 @@ namespace SteelSectionProbe
             IList<Element> parts;
             switch(kind)
             {
+                case PipeClampKind.J3Saddle: parts=J3Builder.Build(j3Plan,center,axis);break;
                 case PipeClampKind.U3BearingUBolt:parts=U3ClampBuilder.Build(u3Plan,center,axis);break;
                 case PipeClampKind.A1UBolt:parts=A1ClampBuilder.Build(a1Plan,center,axis);break;
                 case PipeClampKind.A2StandardTwoBolt:parts=A2ClampBuilder.Build(a2Plan,center,axis);break;
@@ -225,6 +233,7 @@ namespace SteelSectionProbe
         {
             switch(kind)
             {
+                case PipeClampKind.J3Saddle: Statistics.AttachJ3(element,j3Plan);break;
                 case PipeClampKind.U3BearingUBolt:
                     Statistics.AttachU3Clamp(element,u3Plan);break;
                 case PipeClampKind.A1UBolt:
@@ -260,6 +269,7 @@ namespace SteelSectionProbe
             switch (kind)
             {
                 case PipeClampKind.A1UBolt: recipe.A1 = a1Plan; break;
+                case PipeClampKind.J3Saddle: recipe.J3=j3Plan;break;
                 case PipeClampKind.U3BearingUBolt: recipe.U3 = u3Plan; break;
                 case PipeClampKind.A2StandardTwoBolt: recipe.A2 = a2Plan; break;
                 case PipeClampKind.A22ColdTwoBolt: case PipeClampKind.A24ColdFourBolt: recipe.A22 = a22Plan; break;
@@ -278,6 +288,7 @@ namespace SteelSectionProbe
             switch(kind)
             {
                 case PipeClampKind.A1UBolt:return NativePipeSupportDefinition.Create("A1",a1Plan.Row.Dn,a1Plan.AssemblyTag,"M"+N(a1Plan.Row.Bolt)+"-ANG"+N(a1Plan.AngleDeg));
+                case PipeClampKind.J3Saddle: return NativePipeSupportDefinition.Create("J3",j3Plan.Dn,j3Plan.Number,"H"+N(j3Plan.Height)+"-L"+N(j3Plan.LengthMm)+"-"+j3Plan.Material);
                 case PipeClampKind.U3BearingUBolt:return NativePipeSupportDefinition.Create("U3",u3Plan.Clamp.Row.Dn,u3Plan.Number,u3Plan.Subitem+"-"+u3Plan.MaterialCode+"-M"+N(u3Plan.Clamp.Row.Bolt));
                 case PipeClampKind.A2StandardTwoBolt:return NativePipeSupportDefinition.Create("A2",a2Plan.Dn,a2Plan.AssemblyTag,"B"+N(a2Plan.InsulationMm)+"-M"+N(a2Plan.BoltDiameterMm));
                 case PipeClampKind.A22ColdTwoBolt:
@@ -451,7 +462,7 @@ namespace SteelSectionProbe
 
         private void ClearPlans()
         {
-            u3Plan=null;a1Plan=null;a2Plan=null;a22Plan=null;e1Plan=null;k1Plan=null;t4Layout=null;t4Boolean=null;
+            j3Plan=null;u3Plan=null;a1Plan=null;a2Plan=null;a22Plan=null;e1Plan=null;k1Plan=null;t4Layout=null;t4Boolean=null;
             t4BuildPipe=false; t4BuildInsulation=false;
             sourceBinding=null;
             batchPoints=null;

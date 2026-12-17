@@ -10,6 +10,8 @@ namespace SteelSectionProbe
         internal sealed class Data
         {
             public int KindIndex;
+            public int J3DnIndex=3,J3MaterialIndex;
+            public string J3Insulation="0",J3Displacement="0",J3Length="";
             public int U3DnIndex,U3ItemIndex,U3MaterialIndex;
             public string U3Steel="10",U3Top="25",U3Rubber="3",U3Wall="6";
             public int A1DnIndex,A2DnIndex,E1DnIndex,E1ItemIndex,K1DnIndex,K1SubitemIndex,T4DnIndex;
