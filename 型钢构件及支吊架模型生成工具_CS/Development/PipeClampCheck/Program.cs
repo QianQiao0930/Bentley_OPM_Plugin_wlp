@@ -124,6 +124,7 @@ namespace SteelSectionProbe
         private static void CheckJ3()
         {
             Equal(J3Catalog.Rows.Length,18,"J3 表1");
+            Equal((int)J3Catalog.SteelColor,7,"J3 钢件颜色与 E1 型钢一致");
             foreach(var row in J3Catalog.Rows)
             foreach(double b in new[]{0,125,126,175,176,225,226,275,276,325})
             foreach(double s in new[]{0,100,101,150,151,200})

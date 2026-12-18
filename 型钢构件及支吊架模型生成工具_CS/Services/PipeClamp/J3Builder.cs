@@ -22,7 +22,7 @@ namespace SteelSectionProbe
             double x=p.LengthMm/2,y=r.W/2.0,z=-p.Radius-p.Height,top=z+r.Base;
             var bottom=Solid.PolygonPrism(new[]{f.Point(-x,-y,z),f.Point(x,-y,z),
                 f.Point(x,y,z),f.Point(-x,y,z)},f.Direction(0,0,r.Base));
-            parts.Add(Solid.Element(bottom,SupportSteelAppearance.Color));
+            parts.Add(Solid.Element(bottom,J3Catalog.SteelColor));
 
             // 132° 真圆弧垫板，排气孔穿透垫板。单腹板时按原脚本继续下切 12 mm。
             double half=66*Math.PI/180;
@@ -36,11 +36,11 @@ namespace SteelSectionProbe
             Line(profile,Edge(ri,-half),Edge(ro,-half));
             var pad=Solid.Prism(profile,Edge(ro,-half),f.Direction(p.C,0,0));
             Vent(ref pad,f,p);
-            parts.Add(Solid.Element(pad,SupportSteelAppearance.Color));
+            parts.Add(Solid.Element(pad,J3Catalog.SteelColor));
 
             // 立板贯通，横向腹板按立板边界分段，避免重叠体积。
             foreach(double u in p.RibCenters)
-                parts.Add(Solid.Element(Plate(f,ro,top,0,p.LengthMm-50,u-r.Rib/2.0,u+r.Rib/2.0),SupportSteelAppearance.Color));
+                parts.Add(Solid.Element(Plate(f,ro,top,0,p.LengthMm-50,u-r.Rib/2.0,u+r.Rib/2.0),J3Catalog.SteelColor));
             foreach(double station in p.WebCenters)
             {
                 double left=50-y;
@@ -49,14 +49,14 @@ namespace SteelSectionProbe
                     double right=u-r.Rib/2.0;
                     var web=Plate(f,ro,top,station,r.Web,left,right);
                     if(station==0 && left<0 && right>0) Vent(ref web,f,p);
-                    parts.Add(Solid.Element(web,SupportSteelAppearance.Color));
+                    parts.Add(Solid.Element(web,J3Catalog.SteelColor));
                     left=u+r.Rib/2.0;
                 }
-                parts.Add(Solid.Element(Plate(f,ro,top,station,r.Web,left,y-50),SupportSteelAppearance.Color));
+                parts.Add(Solid.Element(Plate(f,ro,top,station,r.Web,left,y-50),J3Catalog.SteelColor));
             }
             foreach(int side in new[]{-1,1})
                 foreach(int end in new[]{-1,1})
-                    parts.Add(Solid.Element(Hook(f,ro,end*(p.C/2-100),side),SupportSteelAppearance.Color));
+                    parts.Add(Solid.Element(Hook(f,ro,end*(p.C/2-100),side),J3Catalog.SteelColor));
             return parts;
         }
 

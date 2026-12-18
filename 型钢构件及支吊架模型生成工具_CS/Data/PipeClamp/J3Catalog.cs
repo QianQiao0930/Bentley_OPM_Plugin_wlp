@@ -7,6 +7,8 @@ namespace SteelSectionProbe
     internal static class J3Catalog
     {
         internal const string CellName="J3_WELDED_SADDLE", SupportType="J3-[大管焊接式管托]";
+        /// <summary>J3 钢件颜色：与 E1 导向架型钢一致的 MicroStation 7 号天蓝色。</summary>
+        internal const uint SteelColor=7;
         internal static readonly string[] Materials={"C1","C2","L","A1","A2","S","S1"};
         internal sealed class Row
         {
