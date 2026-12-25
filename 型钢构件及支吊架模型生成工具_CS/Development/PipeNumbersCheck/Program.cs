@@ -45,6 +45,24 @@ namespace SteelSectionProbe.PipeNumbersCheck
         {
             var cases = new List<TestCase>();
 
+            cases.Add(new TestCase("诊断保留重复行，区分重复 ID 和不同 ID", delegate
+            {
+                var rows = new List<PipelineDiagnostic>
+                {
+                    new PipelineDiagnostic { GuidText = "A", InstanceId = "1", Name = "X" },
+                    new PipelineDiagnostic { GuidText = "A", InstanceId = "2", Name = "Y" },
+                    new PipelineDiagnostic { GuidText = "a", InstanceId = "3", Name = "X" },
+                    new PipelineDiagnostic { GuidText = "", InstanceId = "4", Name = "Z" },
+                    new PipelineDiagnostic { GuidText = "", InstanceId = "4", Name = "Z" },
+                    new PipelineDiagnostic { Warning = "读取失败" },
+                    new PipelineDiagnostic { Name = "=1,2" }
+                };
+                PipelineDiagnostic.Analyze(rows);
+                AssertEqual(4, rows.Count(r => r.Collision), "重复条数");
+                Assert(rows[0].Matches("不同实例 ID") && rows[3].Matches("同一 ID"), "重复类型");
+                Assert(rows[2].Status == "名称重复" && rows[5].Matches("读取失败"), "重名与缺失");
+                Assert(PipelineDiagnostic.Report(rows, "test").Contains("\"'=1,2\""), "CSV 转义");
+            }));
             cases.Add(new TestCase("T01 活动模型按号聚合、空管号归入未编号", delegate
             {
                 PipeNumberSource root = Source("Plant.dgn", "Default", PipeNumberSourceKind.Active, 0);

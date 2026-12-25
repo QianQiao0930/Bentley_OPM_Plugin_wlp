@@ -44,7 +44,28 @@ namespace SteelSectionProbe.PipeNumbers
             }
         }
 
-        private static PipeNumberQueryResult ScanCore()
+        internal static List<PipelineDiagnostic> Diagnose(Dictionary<int, IECInstance> targets)
+        {
+            var rows = new List<PipelineDiagnostic>();
+            ScanCore(rows, targets);
+            PipelineDiagnostic.Analyze(rows);
+            return rows;
+        }
+
+        private static string ReadText(IECInstance instance, string field, List<string> warnings)
+        {
+            try
+            {
+                var value = instance[field];
+                if (value != null) return value.StringValue;
+                warnings.Add(field + " 属性缺失");
+            }
+            catch (Exception ex) { warnings.Add(field + " 读取失败：" + ex.Message); }
+            return null;
+        }
+
+        private static PipeNumberQueryResult ScanCore(List<PipelineDiagnostic> diagnostics = null,
+            Dictionary<int, IECInstance> targets = null)
         {
             Bentley.Plant.Utilities.DgnUtilities utilities =
                 Bentley.Plant.Utilities.DgnUtilities.GetInstance();
@@ -56,6 +77,8 @@ namespace SteelSectionProbe.PipeNumbers
                 throw new InvalidOperationException("无法取得管线管理器专用的 EC 连接。");
 
             IECInstance[] everything = BMECApi.Instance.GetEverythingFromDgn(connection);
+            if (everything == null && diagnostics != null)
+                throw new InvalidOperationException("管线管理器连接未返回数据。");
             if (everything == null) everything = new IECInstance[0];
 
             var roots = new List<PipeNumberSource>();
@@ -74,7 +97,7 @@ namespace SteelSectionProbe.PipeNumbers
 
                 bool markedForDeletion = false;
                 try { markedForDeletion = utilities.IsECInstanceMarkedForDeletion(instance); }
-                catch { markedForDeletion = false; }
+                catch { if (diagnostics != null) throw; markedForDeletion = false; }
                 if (markedForDeletion)
                 {
                     skippedDeleted++;
@@ -82,6 +105,26 @@ namespace SteelSectionProbe.PipeNumbers
                 }
 
                 string instanceId = SafeInstanceId(instance);
+                if (diagnostics != null)
+                {
+                    int key = index + 1;
+                    var warnings = new List<string>();
+                    var entry = BuildPipelineSource(utilities, instance, instanceId, index,
+                        component => { if (!targets.ContainsKey(key)) targets.Add(key, component); });
+                    var pipe = entry.Elements[0];
+                    if (!string.IsNullOrEmpty(entry.Issue)) warnings.Add(entry.Issue);
+                    diagnostics.Add(new PipelineDiagnostic
+                    {
+                        Index = key, InstanceId = instanceId,
+                        Name = ReadText(instance, "NAME", warnings),
+                        GuidText = ReadText(instance, "GUID", warnings),
+                        Origin = entry.CountReferenceFile || entry.Depth > 0 ? "参考" : pipe.StatusNote ?? "活动",
+                        File = string.IsNullOrEmpty(entry.FileIdentity) ? entry.FileName : entry.FileIdentity,
+                        Model = entry.ModelName, Components = pipe.Count,
+                        Warning = string.Join("；", warnings)
+                    });
+                    continue;
+                }
                 if (!string.IsNullOrEmpty(instanceId) && !seenInstances.Add(instanceId))
                 {
                     duplicateInstances++;
@@ -97,6 +140,7 @@ namespace SteelSectionProbe.PipeNumbers
                 }
             }
 
+            if (diagnostics != null) return null;
             var collector = new PipeNumberCollector();
             // 官方连接已经按 ReferenceModelScope 取回全部来源，不再套用旧的 3 层上限。
             PipeNumberQueryResult result = collector.Build(roots, int.MaxValue);
@@ -117,7 +161,7 @@ namespace SteelSectionProbe.PipeNumbers
 
         private static PipeNumberSource BuildPipelineSource(
             Bentley.Plant.Utilities.DgnUtilities utilities,
-            IECInstance instance, string instanceId, int index)
+            IECInstance instance, string instanceId, int index, Action<IECInstance> visit = null)
         {
             string number = null;
             try
@@ -174,7 +218,7 @@ namespace SteelSectionProbe.PipeNumbers
                 + "\u0001" + (modelName ?? "") + "\u0001" + itemKey;
 
             string componentWarning = null;
-            int componentCount = CountComponents(instance, out componentWarning);
+            int componentCount = CountComponents(instance, out componentWarning, visit);
 
             var source = new PipeNumberSource
             {
@@ -264,7 +308,7 @@ namespace SteelSectionProbe.PipeNumbers
         /// PIPELINE_HAS_SEGMENT 的目标是管段，管段的 SEGMENT_HAS_PIPING_COMPONENT 目标是构件。
         /// 用 EC 实例 ID 去重；关系读取失败只记告警，不影响管线列入清单。
         /// </summary>
-        private static int CountComponents(IECInstance pipeline, out string warning)
+        private static int CountComponents(IECInstance pipeline, out string warning, Action<IECInstance> visit)
         {
             warning = null;
             var components = new HashSet<string>(StringComparer.Ordinal);
@@ -295,6 +339,7 @@ namespace SteelSectionProbe.PipeNumbers
                         IECInstance component = null;
                         try { component = segmentRelationship.Target; } catch { }
                         if (component == null) continue;
+                        visit?.Invoke(component);
                         string componentId = SafeInstanceId(component);
                         if (!string.IsNullOrEmpty(componentId)) components.Add(componentId);
                     }
