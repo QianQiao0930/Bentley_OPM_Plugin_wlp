@@ -12,18 +12,23 @@ namespace SteelSectionProbe
         private Element preview;
         private Q1SupportPlan plan;
         private Q2SupportPlan q2Plan;
+        private Q4SupportPlan q4Plan;
+        internal static Element Prototype(Q4SupportPlan p,DPoint3d center,DVector3d axis)
+        {return new CellHeaderElement(Session.Instance.GetActiveDgnModel(),Q4SupportCatalog.CellName,DPoint3d.Zero,DMatrix3d.Identity,Q4SupportBuilder.Build(p,center,axis));}
+        internal void Show(Q4SupportPlan p,DPoint3d center,DVector3d axis)
+        {Replace(Prototype(p,center,axis));q4Plan=p;plan=null;q2Plan=null;}
         internal bool HasPreview {get{return preview!=null&&preview.IsValid;}}
         internal static Element Prototype(Q1SupportPlan p,DPoint3d center,DVector3d axis)
         {return new CellHeaderElement(Session.Instance.GetActiveDgnModel(),Q1SupportCatalog.CellName,
             DPoint3d.Zero,DMatrix3d.Identity,Q1SupportBuilder.Build(p,center,axis));}
         internal void Show(Q1SupportPlan p,DPoint3d center,DVector3d axis)
         {
-            Replace(Prototype(p,center,axis));plan=p;q2Plan=null;
+            Replace(Prototype(p,center,axis));plan=p;q2Plan=null;q4Plan=null;
         }
         internal static Element Prototype(Q2SupportPlan p,DPoint3d center,DVector3d axis)
         {return new CellHeaderElement(Session.Instance.GetActiveDgnModel(),Q2SupportCatalog.CellName,DPoint3d.Zero,DMatrix3d.Identity,Q2SupportBuilder.Build(p,center,axis));}
         internal void Show(Q2SupportPlan p,DPoint3d center,DVector3d axis)
-        {Replace(Prototype(p,center,axis));q2Plan=p;plan=null;}
+        {Replace(Prototype(p,center,axis));q2Plan=p;plan=null;q4Plan=null;}
         private void Replace(Element replacement)
         {
             SupportModelLevel.Use(replacement);
@@ -44,13 +49,13 @@ namespace SteelSectionProbe
         internal void Confirm()
         {
             if(!HasPreview||owned.Count!=1)throw new InvalidOperationException("请先成功更新并清理支架预览。");
-            if(q2Plan!=null)Statistics.AttachQ2Support(preview,q2Plan);else Statistics.AttachQ1Support(preview,plan);
-            owned.Remove(preview);preview=null;plan=null;q2Plan=null;
+            if(q4Plan!=null)Statistics.AttachQ4Support(preview,q4Plan);else if(q2Plan!=null)Statistics.AttachQ2Support(preview,q2Plan);else Statistics.AttachQ1Support(preview,plan);
+            owned.Remove(preview);preview=null;plan=null;q2Plan=null;q4Plan=null;
         }
         internal void Cancel()
         {
             foreach(var element in owned.ToArray())Delete(element);
-            preview=null;plan=null;q2Plan=null;
+            preview=null;plan=null;q2Plan=null;q4Plan=null;
         }
         private void Delete(Element element)
         {

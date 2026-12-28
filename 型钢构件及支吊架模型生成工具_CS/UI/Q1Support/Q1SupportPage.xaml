@@ -68,6 +68,9 @@
                                             <DataTrigger Binding="{Binding SelectedIndex,ElementName=SeriesCombo}" Value="1">
                                                 <Setter Property="Text" Value="Q2"/>
                                             </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectedIndex,ElementName=SeriesCombo}" Value="2">
+                                                <Setter Property="Text" Value="Q4"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </TextBlock.Style>
@@ -93,15 +96,16 @@
                     <StackPanel Margin="12">
                         <Grid>
                             <TextBlock Text="管架系列" Style="{StaticResource QLabel}"/>
-                            <TextBlock Text="SERIES · Q1 / Q2" Style="{StaticResource QHint}" HorizontalAlignment="Right"/>
+                            <TextBlock Text="SERIES · Q1 / Q2 / Q4" Style="{StaticResource QHint}" HorizontalAlignment="Right"/>
                         </Grid>
                         <ComboBox x:Name="SeriesCombo" SelectedIndex="0" SelectionChanged="Series_Changed" Margin="0,0,0,11">
                             <ComboBoxItem Content="Q1 竖向角钢支撑"/>
                             <ComboBoxItem Content="Q2 横向角钢支撑"/>
+                            <ComboBoxItem Content="Q4 组合角钢支撑"/>
                         </ComboBox>
                         <Grid>
                             <TextBlock Text="布置类型" Style="{StaticResource QLabel}"/>
-                            <TextBlock Text="LAYOUT · 4 种" Style="{StaticResource QHint}" HorizontalAlignment="Right"/>
+                            <TextBlock Text="{Binding Items.Count,ElementName=TypeCombo,StringFormat='LAYOUT · {0} 种'}" Style="{StaticResource QHint}" HorizontalAlignment="Right"/>
                         </Grid>
                         <ComboBox x:Name="TypeCombo" SelectedIndex="0" SelectionChanged="Parameter_Changed" Margin="0,0,0,11">
                             <ComboBoxItem Content="类型1 · 小管在下，两管垂直"/>
@@ -111,7 +115,7 @@
                         </ComboBox>
                         <StackPanel x:Name="Q2Panel" Visibility="Collapsed">
                             <Grid>
-                                <TextBlock Text="Q2 子项" Style="{StaticResource QLabel}"/>
+                                <TextBlock Text="角钢子项" Style="{StaticResource QLabel}"/>
                                 <TextBlock Text="按允许荷载选取" Style="{StaticResource QHint}" HorizontalAlignment="Right"/>
                             </Grid>
                             <ComboBox x:Name="Q2ItemCombo" SelectedIndex="0" SelectionChanged="Parameter_Changed" Margin="0,0,0,11">
@@ -119,6 +123,7 @@
                                 <ComboBoxItem Content="B · ∠75×7"/>
                                 <ComboBoxItem Content="C · ∠100×10"/>
                             </ComboBox>
+                            <StackPanel x:Name="BearingPanel">
                             <Grid>
                                 <TextBlock Text="立管安装方式" Style="{StaticResource QLabel}"/>
                                 <TextBlock Text="类型 3 / 4" Style="{StaticResource QHint}" HorizontalAlignment="Right"/>
@@ -127,6 +132,27 @@
                                 <ComboBoxItem Content="A 承重/固定 · 两螺母同在外侧"/>
                                 <ComboBoxItem Content="G 承重/导向 · 两螺母一内一外，留3mm"/>
                             </ComboBox>
+                            </StackPanel>
+                            <StackPanel x:Name="SpanPanel" Visibility="Collapsed">
+                                <TextBlock Text="竖角钢侧边至小管中心 L（mm，最大 500）" Style="{StaticResource QLabel}" TextWrapping="Wrap"/>
+                                <Border Style="{StaticResource QNumberFrame}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="30"/>
+                                            <ColumnDefinition/>
+                                            <ColumnDefinition Width="30"/>
+                                            <ColumnDefinition Width="30"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button Content="−" Tag="SpanText:-50" Click="StepUi_Click" Style="{StaticResource QStepper}"/>
+                                        <TextBox x:Name="SpanText" Grid.Column="1" Text="250" TextChanged="Parameter_Changed"/>
+                                        <Border Grid.Column="2" Background="#FAFBFC" BorderBrush="#E8EDF2" BorderThickness="1,0">
+                                            <TextBlock Text="mm" Style="{StaticResource QHint}" HorizontalAlignment="Center"/>
+                                        </Border>
+                                        <Button Grid.Column="3" Content="+" Tag="SpanText:50" Click="StepUi_Click" Style="{StaticResource QStepper}"/>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Text="仅主管自动生成 A1 管卡，小管直接搁置。" Style="{StaticResource QHint}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            </StackPanel>
                         </StackPanel>
                         <Grid>
                             <TextBlock Text="被支撑小管公称直径" Style="{StaticResource QLabel}"/>

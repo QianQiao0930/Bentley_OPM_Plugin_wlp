@@ -46,7 +46,7 @@ namespace SteelSectionProbe
                 (type>=3?(guide?" · 立管承重/导向G":" · 立管承重/固定A"):"")+(mirror?" · 镜像":"");
             return plan;
         }
-        private static void Mount(A1ClampPlan p,double t,bool vertical,bool guide,double near)
+        internal static void Mount(A1ClampPlan p,double t,bool vertical,bool guide,double near)
         {
             // 立管固定A：每腿两颗螺母同在外侧；导向G：每腿一内一外，管侧留3mm。
             if(vertical&&!guide){p.NutLow1Mm=near+t;p.NutCenterMm=p.NutLow1Mm+p.NutHeightMm;p.NutLow2Mm=p.NutCenterMm;}
@@ -73,7 +73,7 @@ namespace SteelSectionProbe
             }
             else
             {
-                if(Math.Abs(axis[2])/norm>Math.Sin(5*Math.PI/180))throw new InvalidOperationException("Q2类型1～3须点取水平大管（坡度不超过5°）。");
+                if(Math.Abs(axis[2])/norm>Math.Sin(5*Math.PI/180))throw new InvalidOperationException("此类型须点取水平大管（坡度不超过5°）。");
                 double[] up,side,along;
                 A1ClampCalculator.RadialFrame(axis,out up,out side,out along);
                 y=along;z=up;x=side;

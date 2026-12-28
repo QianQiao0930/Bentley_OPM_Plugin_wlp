@@ -11,7 +11,7 @@ namespace SteelSectionProbe
     internal partial class Q1SupportPage:UserControl,IWorkspacePage
     {
         private readonly Q1SupportPreviewSession preview=new Q1SupportPreviewSession();
-        private readonly string[] fields={"TypeCombo","SmallDnCombo","HeightText","MirrorCheck","Q2ItemCombo","BearingCombo","SeriesCombo"};
+        private readonly string[] fields={"TypeCombo","SmallDnCombo","HeightText","MirrorCheck","Q2ItemCombo","BearingCombo","SeriesCombo","SpanText"};
         private PipeClampSelection selection;
         private int[] smallDns=Q2SupportCatalog.SmallDns;
         private bool ready,active,locating,sliding,syncingOffset,offsetPending,orienting,orientationFinishing;
@@ -20,13 +20,15 @@ namespace SteelSectionProbe
         private int revision;
         public string PageId {get{return "q1-small-pipe-support";}}
         public string PageTitle {get{return "大管支撑小管";}}
-        public string PageSubtitle {get{return "Q1 / Q2 · 角钢支撑与立管承重块";}}
+        public string PageSubtitle {get{return "Q1 / Q2 / Q4 · 角钢支撑与立管承重块";}}
         public FrameworkElement View {get{return this;}}
         internal Q1SupportPage()
         {
             InitializeComponent();
             SmallDnCombo.ItemsSource=Q2SupportCatalog.SmallDns.Select(dn=>"DN"+dn+" | "+A1ClampCatalog.Require(dn).Nps).ToArray();
-            SmallDnCombo.SelectedIndex=0;PageLastInput.Restore(this,PageId,fields);ready=true;SetSeriesPanel();RefreshSpecification();
+            SmallDnCombo.SelectedIndex=0;PageLastInput.Restore(this,PageId,"SeriesCombo");
+            SetSeriesPanel();ready=false;
+            PageLastInput.Restore(this,PageId,fields);ready=true;RefreshSpecification();
             PipeClampLocateTool.Picked+=OnPicked;PipeClampLocateTool.Ended+=OnLocateEnded;
             A1ClampOrientationTool.Oriented+=OnOriented;A1ClampOrientationTool.Ended+=OnOrientationEnded;
             AxisSlideTool.Locked+=OnSlideLocked;AxisSlideTool.Ended+=OnSlideEnded;AxisSlideTool.Moved+=OnSlideMoved;
@@ -45,6 +47,7 @@ namespace SteelSectionProbe
             AxisSlideTool.Locked-=OnSlideLocked;AxisSlideTool.Ended-=OnSlideEnded;AxisSlideTool.Moved-=OnSlideMoved;
         }
         private bool NeedsAngle {get{return IsQ2&&TypeCombo.SelectedIndex==3;}}
+        private bool IsQ4 {get{return SeriesCombo.SelectedIndex==2;}}
         private bool IsQ2 {get{return SeriesCombo.SelectedIndex==1;}}
         private string Q2Item {get{return new[]{"A","B","C"}[Math.Max(0,Q2ItemCombo.SelectedIndex)];}}
         private void Series_Changed(object sender,RoutedEventArgs e)
@@ -52,13 +55,10 @@ namespace SteelSectionProbe
         private void SetSeriesPanel()
         {
             ready=false;int selectedDn=smallDns[Math.Min(Math.Max(0,SmallDnCombo.SelectedIndex),smallDns.Length-1)];
-            var dns=IsQ2?Q2SupportCatalog.SmallDns:Q1SupportCatalog.SmallDns;smallDns=dns;
+            var dns=IsQ4?Q4SupportCatalog.SmallDns:IsQ2?Q2SupportCatalog.SmallDns:Q1SupportCatalog.SmallDns;smallDns=dns;
             SmallDnCombo.ItemsSource=dns.Select(dn=>"DN"+dn+" | "+A1ClampCatalog.Require(dn).Nps).ToArray();
             SmallDnCombo.SelectedIndex=Math.Max(0,Array.IndexOf(dns,selectedDn));
-            int old=Math.Max(0,TypeCombo.SelectedIndex);TypeCombo.Items.Clear();
-            foreach(string label in IsQ2?new[]{"类型1 · 水平大管，两侧水平小管","类型2 · 水平大管，单侧水平小管","类型3 · 水平大管，单侧立管","类型4 · 立管支撑立管"}:new[]{"类型1 · 小管在下，两管垂直","类型2 · 小管在上，两管垂直","类型3 · 小管在上，两管平行（带垫板）","类型4 · 小管在下，两管平行（带垫板）"})TypeCombo.Items.Add(label);
-            TypeCombo.SelectedIndex=Math.Min(old,3);Q2Panel.Visibility=IsQ2?Visibility.Visible:Visibility.Collapsed;
-            DistanceLabel.Text=IsQ2?"两管中心间距 L（mm，最大1000）":"小管与大管中心间距 H（mm，最大1000）";ready=true;
+            UpdateSeriesLayout();ready=true;
         }
         private Q2SupportPlan Q2Plan()
         {
@@ -70,14 +70,32 @@ namespace SteelSectionProbe
             if(NeedsAngle)p.Specification+=" · 布置角 "+angleDeg.ToString("0.###")+"°";
             double[] x,y,z;Q2SupportCalculator.Axes(new[]{selection.AxisX,selection.AxisY,selection.AxisZ},p.BigVertical,p.Mirrored,out x,out y,out z,p.AngleDeg);return p;
         }
-        private void ValidatePlan(){if(IsQ2)Q2Plan();else Plan();}
+        private double ReadSpan()
+        {
+            double l;
+            if(!double.TryParse(SpanText.Text,NumberStyles.Float,CultureInfo.CurrentCulture,out l)&&
+               !double.TryParse(SpanText.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out l))
+                throw new InvalidOperationException("Q4 伸距 L 必须是数字。");
+            return l;
+        }
+        private Q4SupportPlan Q4Plan()
+        {
+            if(selection==null||!selection.IsPipe)throw new InvalidOperationException("请点取水平支撑大管。");
+            int? dn=A1ClampCatalog.MatchDn(selection.NominalMm);
+            if(!dn.HasValue)throw new InvalidOperationException("主管未匹配标准管径。");
+            double[] x,y,z;
+            Q2SupportCalculator.Axes(new[]{selection.AxisX,selection.AxisY,selection.AxisZ},false,false,out x,out y,out z);
+            return Q4SupportCalculator.Calculate(TypeCombo.SelectedIndex+1,Q2Item,SmallDn,dn.Value,ReadHeight(),ReadSpan(),
+                MirrorCheck.IsChecked==true,selection.PipeNumber,selection.OutsideMm,selection.InsulationMm);
+        }
+        private void ValidatePlan(){if(IsQ4)Q4Plan();else if(IsQ2)Q2Plan();else Plan();}
         private int SmallDn {get{return smallDns[Math.Max(0,SmallDnCombo.SelectedIndex)];}}
         private double ReadHeight()
         {
             double value;
             if(!double.TryParse(HeightText.Text,NumberStyles.Float,CultureInfo.CurrentCulture,out value)&&
                 !double.TryParse(HeightText.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out value))
-                throw new InvalidOperationException("中心间距 "+(IsQ2?"L":"H")+" 必须是数字。");
+                throw new InvalidOperationException(IsQ4?"高度 H 必须是数字。":"中心间距 "+(IsQ2?"L":"H")+" 必须是数字。");
             return value;
         }
         private Q1SupportPlan Plan()
@@ -98,6 +116,7 @@ namespace SteelSectionProbe
         private Bentley.DgnPlatformNET.Elements.Element Prototype()
         {
             DPoint3d center;DVector3d axis;Frame(out center,out axis);
+            if(IsQ4)return Q1SupportPreviewSession.Prototype(Q4Plan(),center,axis);
             return IsQ2?Q1SupportPreviewSession.Prototype(Q2Plan(),center,axis):Q1SupportPreviewSession.Prototype(Plan(),center,axis);
         }
         private void RefreshSpecification()
@@ -106,9 +125,9 @@ namespace SteelSectionProbe
             {
                 AngleButton.Visibility=NeedsAngle?Visibility.Visible:Visibility.Collapsed;
                 BearingCombo.IsEnabled=IsQ2&&TypeCombo.SelectedIndex>=2;
-                string item=IsQ2?Q2Item:Q1SupportCatalog.Subitem(SmallDn);
-                SpecificationText.Text="子项 "+item+" · "+Q1SupportCatalog.Section(item)+" · 允许荷载 "+(IsQ2?Q2SupportCatalog.Load(item,ReadHeight()):Q1SupportCatalog.Load(item)).ToString("0.#")+" kN";
-                if(selection!=null)SpecificationText.Text+="\n"+(IsQ2?Q2Plan().Specification:Plan().Specification);
+                string item=IsQ2||IsQ4?Q2Item:Q1SupportCatalog.Subitem(SmallDn);
+                SpecificationText.Text="子项 "+item+" · "+Q1SupportCatalog.Section(item)+" · 允许荷载 "+(IsQ4?Q4SupportCatalog.Load(item,ReadSpan()):IsQ2?Q2SupportCatalog.Load(item,ReadHeight()):Q1SupportCatalog.Load(item)).ToString("0.##")+" kN";
+                if(selection!=null)SpecificationText.Text+="\n"+(IsQ4?Q4Plan().Specification:IsQ2?Q2Plan().Specification:Plan().Specification);
             }
             catch(Exception ex){SpecificationText.Text=ex.Message;}
         }
@@ -118,7 +137,7 @@ namespace SteelSectionProbe
             StopSlide();StopOrientation();revision++;ConfirmButton.IsEnabled=false;PreviewUpdateHint.Set(UpdateButton,selection!=null);
             RefreshSpecification();
             
-            if(selection!=null)PreviewText.Text="参数已修改，请更新预览后确认；Q2类型4可点击调整角度。";
+            if(selection!=null)PreviewText.Text="参数已修改，请更新预览后确认。";
         }
         private void Pick_Click(object sender,RoutedEventArgs e)
         {
@@ -129,8 +148,9 @@ namespace SteelSectionProbe
                 if(orienting){Status("请先左键锁定或右键取消布置角度。",false);return;}
                 if(sliding){Status("请先锁定或取消沿轴滑动。",false);return;}
                 if(locating&&PipeClampLocateTool.IsActive){PipeClampLocateTool.Begin();Status("已清空当前选择，可直接点击支撑大管。",false);return;}
+                if(IsQ4)Q4SupportCatalog.Load(Q2Item,ReadSpan());
                 double h=ReadHeight();
-                if(double.IsNaN(h)||double.IsInfinity(h)||h<=0||h>1000)throw new InvalidOperationException("中心间距须大于0且不超过1000 mm。");
+                if(double.IsNaN(h)||double.IsInfinity(h)||h<=0||h>1000)throw new InvalidOperationException((IsQ4?"高度 H":"中心间距")+"须大于0且不超过1000 mm。");
                 StopSlide();PipeClampLocateTool.Begin();locating=true;revision++;
                 Status(NeedsAngle?"请点击主管立管，随后绕管轴选取布置角度。":"请点击支撑大管；直接生成固定方向预览。",false);
             }
@@ -213,10 +233,16 @@ namespace SteelSectionProbe
                 if(offsetPending){double value=ReadAxisOffset();PlacementPoint(value);axisOffsetMm=value;offsetPending=false;}
                 DPoint3d center;DVector3d axis;Frame(out center,out axis);
                 string number;double length;bool mirror;
-                if(IsQ2){var p=Q2Plan();preview.Show(p,center,axis);number=p.Number;length=p.LengthMm;mirror=p.Mirrored;}
+                string lengths=null;
+                if(IsQ4)
+                {
+                    var p=Q4Plan();preview.Show(p,center,axis);number=p.Number;length=p.PostLength;mirror=p.Mirrored;
+                    lengths="竖角钢 "+p.PostLength.ToString("0.###")+" mm · 横角钢 "+p.BeamLength.ToString("0.###")+" mm";
+                }
+                else if(IsQ2){var p=Q2Plan();preview.Show(p,center,axis);number=p.Number;length=p.LengthMm;mirror=p.Mirrored;}
                 else{var p=Plan();preview.Show(p,center,axis);number=p.Number;length=p.LengthMm;mirror=p.Mirrored;}
                 ConfirmButton.IsEnabled=true;PreviewUpdateHint.Set(UpdateButton,false);
-                PreviewText.Text="预览："+number+"\n构件 A 长 "+length.ToString("0.###")+" mm"+(mirror?" · 镜像":"")+(NeedsAngle?" · 角度 "+angleDeg.ToString("0.#")+"°":"");
+                PreviewText.Text="预览："+number+"\n"+(lengths??("构件 A 长 "+length.ToString("0.###")+" mm"))+(mirror?" · 镜像":"")+(NeedsAngle?" · 角度 "+angleDeg.ToString("0.#")+"°":"");
                 if(!string.IsNullOrEmpty(selection.AxisNote))PreviewText.Text+="\n"+selection.AxisNote;
                 UpdatePositionReadout();RefreshSpecification();Status("支架预览已生成；确认后写入支吊架清单。",false);
             }

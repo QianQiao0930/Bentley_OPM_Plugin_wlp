@@ -131,7 +131,41 @@ namespace SteelSectionProbe
             Reject(()=>AxisPlacementCalculator.Shift(origin,start,end,501,true),"偏移超出管段");
             Reject(()=>AxisPlacementCalculator.Shift(origin,start,end,double.NaN,true),"非法偏移");
             CheckQ2();
-            Console.WriteLine("Q1/Q2："+checks+" 项表数据、四类型布局、端距、螺母间隙、编号与边界检查通过。");
+            for(int type=1;type<=6;type++)
+            {
+                var p=Q4SupportCalculator.Calculate(type,"A",50,100,500,250,false,"TEST");
+                double reach=250+A1ClampCatalog.Require(50).OutsideMm/2.0+150;
+                Equal(p.LoadKn,.15,"Q4 A");
+                foreach(bool mirror in new[]{false,true})
+                {
+                    var support=Q4SupportCalculator.Calculate(type,"B",25,150,550,200,mirror,"LINE");
+                    Equal(support.PostBackY-support.BeamBackY,type<=3?support.Thickness:0,"Q4 横担背面定位");
+                    if(type>=4)Equal(support.PostBottom,support.BeamTop,"Q4 立杆底面贴合横担");
+                    if(type==4)Equal(support.PostX-support.BeamStart,15,"Q4-4 端距");
+                    if(type==5)Equal(support.BeamStart+support.BeamLength-support.PostX-support.Size,15,"Q4-5 端距");
+                    var clamp=support.BigClamp;
+                    Equal(clamp.Row.Dn,150,"Q4 仅匹配主管 DN150");
+                    Equal(2*support.HoleOffset,clamp.Row.C,"Q4 主管孔距");
+                    Equal(clamp.NutLow1Mm+clamp.NutHeightMm,support.PostX,"Q4 内侧螺母");
+                    Equal(clamp.NutLow2Mm,support.PostX+support.Thickness,"Q4 外侧螺母");
+                    Check(clamp.StraightLegMm>clamp.NutLow2Mm+clamp.NutHeightMm,"Q4 直腿伸出");
+                    Equal(clamp.BoltLengthMm,Math.PI*support.HoleOffset+2*clamp.StraightLegMm.Value,"Q4 展开长");
+                }
+                Equal(p.BeamTop,type<=3?500:-500,"Q4 H");
+                Equal(p.PostX-p.BeamStart,type%3==1?15:reach,"Q4 左端");
+                Equal(p.BeamStart+p.BeamLength-p.PostX-50,type%3==2?15:reach,"Q4 右端");
+                Equal(p.PostBottom,type<=3?-p.HoleOffset-50:-500,"Q4 立件底");
+                Equal(p.PostBottom+p.PostLength,type<=3?494:p.HoleOffset+50,"Q4 立件顶");
+                Check(p.Number=="Q4-"+type+"-A-DN100-DN50-500-250","Q4 编号");
+            }
+            Equal(Q4SupportCatalog.Load("B",250),.7,"Q4 B");
+            Equal(Q4SupportCatalog.Load("C",250),1.6,"Q4 C");
+            Equal(Q4SupportCatalog.Load("C",500),1,"Q4 C 长臂");
+            foreach(string item in new[]{"A","B"})Reject(()=>Q4SupportCatalog.Load(item,251),"Q4 长臂");
+            Reject(()=>Q4SupportCatalog.Load("C",501),"Q4 L");
+            Reject(()=>Q4SupportCalculator.Calculate(1,"C",65,100,500,250,false,""),"Q4 DN");
+            Reject(()=>Q4SupportCalculator.Calculate(1,"C",50,100,1001,250,false,""),"Q4 H");
+            Console.WriteLine("Q1/Q2/Q4："+checks+" 项表数据、各类型布局、端距、螺母间隙、编号与边界检查通过。");
         }
     }
 }

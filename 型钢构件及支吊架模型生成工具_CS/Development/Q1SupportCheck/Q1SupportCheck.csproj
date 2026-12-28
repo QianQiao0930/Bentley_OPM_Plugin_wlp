@@ -15,6 +15,9 @@
   <Compile Include="../../Domain/Q2Support/Q2SupportPlan.cs" Link="Q2SupportPlan.cs"/>
   <Compile Include="../../Data/Q2Support/Q2SupportCatalog.cs" Link="Q2SupportCatalog.cs"/>
   <Compile Include="../../Services/Q2Support/Q2SupportCalculator.cs" Link="Q2SupportCalculator.cs"/>
+  <Compile Include="../../Domain/Q4Support/Q4SupportPlan.cs"/>
+  <Compile Include="../../Data/Q4Support/Q4SupportCatalog.cs"/>
+  <Compile Include="../../Services/Q4Support/Q4SupportCalculator.cs"/>
   <EmbeddedResource Include="../../Resources/profiles.bin" LogicalName="SteelSectionProbe.profiles.bin"/>
  </ItemGroup>
 </Project>

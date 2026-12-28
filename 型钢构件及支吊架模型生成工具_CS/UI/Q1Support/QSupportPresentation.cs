@@ -67,6 +67,26 @@ namespace SteelSectionProbe
             var big = new Pen(new SolidColorBrush(Color.FromRgb(91, 107, 123)), 1.4);
             var small = new Pen(new SolidColorBrush(Color.FromRgb(31, 111, 235)), 1.4);
             var dimension = new Pen(new SolidColorBrush(Color.FromRgb(232, 163, 23)), 1);
+            if (Series == 2)
+            {
+                bool upper = Layout < 3, left = Layout % 3 != 0, right = Layout % 3 != 1;
+                double seat = upper ? 23 : 81, center = upper ? 65 : 23;
+                drawing.DrawEllipse(Brushes.White, big, new Point(35, center), 13, 13);
+                drawing.DrawRectangle(null, steel, new Rect(51, upper ? seat : 6, 9, upper ? 60 : 75));
+                drawing.DrawLine(steel, new Point(left ? 6 : 47, seat), new Point(right ? 106 : 64, seat));
+                if (left) drawing.DrawEllipse(Brushes.White, small, new Point(21, seat - 8), 6, 6);
+                if (right) drawing.DrawEllipse(Brushes.White, small, new Point(89, seat - 8), 6, 6);
+                drawing.DrawLine(dimension, new Point(10, center), new Point(10, seat));
+                double mid = right ? 74 : 36;
+                drawing.DrawLine(dimension, new Point(mid - 14, seat + 6), new Point(mid + 14, seat + 6));
+                drawing.Pop(); drawing.Pop();
+                Action<string,double,double> mark = (text,x,y) => drawing.DrawText(new FormattedText(text,
+                    CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Consolas"), 9,
+                    dimension.Brush, VisualTreeHelper.GetDpi(this).PixelsPerDip), new Point(Mirrored ? 106-x : x, y));
+                mark("H", 2, (center + seat)/2 - 6);
+                mark("L", mid - 3, seat + 7);
+                return;
+            }
             if (Series == 0)
             {
                 bool above = Layout == 1 || Layout == 2;

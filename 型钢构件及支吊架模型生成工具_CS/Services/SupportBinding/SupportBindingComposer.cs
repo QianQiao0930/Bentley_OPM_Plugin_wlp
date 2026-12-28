@@ -42,7 +42,7 @@ namespace SteelSectionProbe
                 "N1_CANTILEVER", "N2_DOUBLE_CANTILEVER", "N3_SINGLE_BRACKET", "N4_DOUBLE_BRACKET",
                 "D2_CANTILEVER", "D3_CANTILEVER", "G11_CANTILEVER", "L_PIPE_RACK",
                 "D5_END_WELDED_TRIANGLE_BRACKET", "D6_SIDE_WELDED_TRIANGLE_BRACKET",
-                "G12_CONCRETE_ANCHORED_BRACKET", "D19_DOUBLE_CHANNEL_TRIANGLE_BRACKET", "G2", "N8", "Q1", "Q2" }
+                "G12_CONCRETE_ANCHORED_BRACKET", "D19_DOUBLE_CHANNEL_TRIANGLE_BRACKET", "G2", "N8", "Q1", "Q2", "Q4" }
                 .Contains(code, StringComparer.Ordinal);
         }
         internal static string Compose(SupportBindingRecord record, bool forIso)

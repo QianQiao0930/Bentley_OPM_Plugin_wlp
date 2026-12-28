@@ -238,6 +238,17 @@ namespace SteelSectionProbe
                 WriteRecords(element,entries);
             }
         }
+        internal static void AttachQ4Support(Element element,Q4SupportPlan p)
+        {
+            var entries=new List<KeyValuePair<string,object[]>>();
+            string type=Q4SupportCatalog.SupportType;
+            AddEntry(entries,"PipeSupportAssembly_Q4","Assembly",type,p.Number,"支吊架",p.Specification,0,1,"套",p.PipeNumber);
+            AddEntry(entries,"PipeSupportComponent_Q4_POST","Component",type,p.Number,"构件A（竖）",p.Section,p.PostLength,1,"件",p.PipeNumber);
+            AddEntry(entries,"PipeSupportComponent_Q4_BEAM","Component",type,p.Number,"构件A（横）",p.Section,p.BeamLength,1,"件",p.PipeNumber);
+            AddEntry(entries,"PipeSupportComponent_Q4_BIG_U_BOLT","Component",type,p.Number,"大管U型螺栓",p.BigClamp.BoltSpecification,p.BigClamp.BoltLengthMm,1,"件",p.PipeNumber);
+            AddEntry(entries,"PipeSupportComponent_Q4_BIG_NUT","Component",type,p.Number,"大管螺母",p.BigClamp.NutSpecification,0,4,"件",p.PipeNumber);
+            WriteRecords(element,entries);
+        }
         internal static void AttachQ2Support(Element element,Q2SupportPlan p)
         {
             if(element==null||p==null)throw new ArgumentNullException("element");

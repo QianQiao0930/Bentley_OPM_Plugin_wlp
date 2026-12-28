@@ -52,6 +52,23 @@ namespace SteelSectionProbe
                 Check(((FrameworkElement)page.FindName("Q2Panel")).Visibility == Visibility.Visible, "Q2附加选型");
                 Check(((ComboBox)page.FindName("BearingCombo")).ActualWidth > 300, "窄版完整选型宽度");
                 scroll.ScrollToTop(); Arrange(root); Save(root, Path.Combine(output, "q2-type4-400-880.png"));
+                ((ComboBox)page.FindName("SeriesCombo")).SelectedIndex = 2;
+                var layouts = (ComboBox)page.FindName("TypeCombo");
+                Check(layouts.Items.Count == 6, "Q4 六型");
+                for(int i=0;i<6;i++)
+                {
+                    layouts.SelectedIndex=i; Arrange(root);
+                    Check(((FrameworkElement)page.FindName("SpanPanel")).Visibility==Visibility.Visible && ((FrameworkElement)page.FindName("BearingPanel")).Visibility==Visibility.Collapsed && ((TextBox)page.FindName("SpanText")).ActualWidth>0,"Q4 伸距与立管参数");
+                    Check(Children<QSupportSchematic>(page).Single().Layout==i,"Q4 示意图同步");
+                }
+                var span=(TextBox)page.FindName("SpanText");
+                Children<Button>(page).Single(b=>Equals(b.Tag,"SpanText:50")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(span.Text=="300","Q4 L 步进");
+                span.Text="250";Arrange(root);
+                Save(root,Path.Combine(output,"q4-type6.png"));
+                ((ComboBox)page.FindName("SeriesCombo")).SelectedIndex = 1;
+                Arrange(root);
+                Check(layouts.SelectedIndex==3 && ((FrameworkElement)page.FindName("SpanPanel")).Visibility==Visibility.Collapsed,"Q4 切回 Q2");
                 NativePanelLayoutChecks.Verify(root,page,Check);foreach (double dpi in new[] { 1d, 1.25, 1.5, 2 })
                 {
                     Arrange(root); var confirm = (Button)page.FindName("ConfirmButton"); var pos = confirm.TranslatePoint(new Point(), root);
@@ -65,7 +82,7 @@ namespace SteelSectionProbe
                 ((ContentControl)root.FindName("PageHost")).Content = new UserControl(); root.Measure(new Size(560,720)); root.Arrange(new Rect(0,0,560,720)); root.UpdateLayout();
                 Check(((FrameworkElement)root.FindName("PageHost")).Margin == new Thickness(14,4,10,10), "其他模块原布局保留");
                 Check(((FrameworkElement)root.FindName("WorkspaceFooter")).ActualHeight == 36, "其他模块原底栏保留");
-                Console.WriteLine("PASS: " + checks + " Q1/Q2原型展示、固定操作区和DPI检查。"); return 0;
+                Console.WriteLine("PASS: " + checks + " Q1/Q2/Q4原型展示、固定操作区和DPI检查。"); return 0;
             }
             catch (Exception e) { Console.Error.WriteLine(e); return 1; }
         }
