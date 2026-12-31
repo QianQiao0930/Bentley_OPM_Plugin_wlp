@@ -62,6 +62,15 @@ namespace SteelSectionProbe.PipeNumbers
         internal int NetDifference { get; set; }
         internal double MatchRate { get; set; }
         internal double ModelMatchRate { get; set; }
+        /// <summary>统一比例的分母：已匹配、模型待补、模型多出的不重复并集。</summary>
+        internal int UnionCount { get; set; }
+        internal double BothShare { get; set; }
+        internal double TableOnlyShare { get; set; }
+        internal double ModelOnlyShare { get; set; }
+        /// <summary>按十分位最大余数法分配的统一比例文字，非空时合计为 100.0%。</summary>
+        internal string BothShareText { get; set; }
+        internal string TableOnlyShareText { get; set; }
+        internal string ModelOnlyShareText { get; set; }
         internal List<PipeComparisonStatItem> Metrics { get; private set; }
         internal List<PipeComparisonSeriesStat> Series { get; private set; }
     }

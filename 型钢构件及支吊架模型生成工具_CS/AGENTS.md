@@ -1,5 +1,7 @@
 # 型钢构件及支吊架模型生成工具：AI 与开发者协作规范
 
+2026-12-23 管道号清单统计页「对照总览（统一比例）」：原两条进度条（表格进度、模型构成）各自使用表格数/模型数作分母，改为一张圆饼。三类互不重复：已匹配（`BothCount`，绿 `MatchChartBrush`）、模型待补（`TableOnlyCount`，蓝 `TableOnlyChartBrush`）、模型多出（`ModelOnlyCount`，橙 `ModelOnlyChartBrush`）；统一并集分母 `UnionCount = BothCount + TableOnlyCount + ModelOnlyCount`，`BothShare/TableOnlyShare/ModelOnlyShare` 为无量纲份额，`BothShareText/TableOnlyShareText/ModelOnlyShareText` 为按十分位最大余数法分配、非空时精确合计 `100.0%` 的文字。`PipeComparisonPie` 自 12 点顺时针绘制扇形，0 值不占角、无数据显示灰底轨、仅一类显示对应颜色满圆。`PipeNumbersWindow` 用 `PieUnionText`、`PieLegendPanel` 展示并集与数量/占比；匹配率（匹配/表格）、模型匹配率（匹配/模型）、净差、5 卡、缺口分布条形图、指标明细和系列表保持原义。验证：`PipeNumbersCheck` **33 条全过**（T24 增并集份额，T25 覆盖空数据/单类满圆/舍入合计）；授权/无授权 Release 均 0 警告 0 错误；临时 net48 WPF harness 加载真实主程序集渲染 1180×720/900×540，实测 42/25/7（并集 74）为 56.7%/33.8%/9.5%，空/单类均正确。未部署、未改 DLL 安装、未操作宿主；仍需 OPM 真实数据核对圆饼、图例、滚动与刷新。
+
 2026-12-16 属性同步按管线号分组显示，未匹配和无编号记录不进入同步明细及计数，纯参考或被引用的管线不生成明细并按号提示跳过数，混合重号仍阻止写入。其他页签不变。
 
 2026-12-16 管线同步新增可记忆备份路径、空值及零值模式、最大压力和 From/To 文字。PID_DOC_NO 是计算属性，仅核对，不允许强制写入或隐式创建文档关系。

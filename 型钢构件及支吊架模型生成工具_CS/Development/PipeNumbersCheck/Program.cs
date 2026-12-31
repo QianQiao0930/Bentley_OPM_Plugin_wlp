@@ -614,6 +614,15 @@ namespace SteelSectionProbe.PipeNumbersCheck
                 AssertEqual(-1, stats.NetDifference, "模型相对表格净差");
                 AssertEqual(60.0, Math.Round(stats.MatchRate, 1), "表格覆盖率");
                 AssertEqual(75.0, Math.Round(stats.ModelMatchRate, 1), "模型匹配率");
+                AssertEqual(6, stats.UnionCount, "统一圆饼分母取已匹配+模型待补+模型多出");
+                AssertNear(0.5, stats.BothShare, "匹配占并集比例");
+                AssertNear(1.0 / 3.0, stats.TableOnlyShare, "模型待补占并集比例");
+                AssertNear(1.0 / 6.0, stats.ModelOnlyShare, "模型多出占并集比例");
+                AssertNear(1.0, stats.BothShare + stats.TableOnlyShare + stats.ModelOnlyShare,
+                    "三类统一比例合计为 100%");
+                AssertEqual("50.0%", stats.BothShareText, "匹配圆饼百分比");
+                AssertEqual("33.3%", stats.TableOnlyShareText, "模型待补圆饼百分比");
+                AssertEqual("16.7%", stats.ModelOnlyShareText, "模型多出圆饼百分比");
                 Assert(stats.Metrics.Any(item => item.Metric == "模型相对表格净差"
                     && item.Value == "-1"), "净差指标");
                 Assert(stats.Metrics.Any(item => item.Metric == "匹配率（匹配/表格）"
@@ -636,6 +645,69 @@ namespace SteelSectionProbe.PipeNumbersCheck
                 PipeComparisonSeriesStat aligned = stats.Series.First(
                     item => item.Series == "4008-HV-CWS");
                 AssertEqual("已对齐", aligned.GapText, "对齐系列说明");
+            }));
+
+            cases.Add(new TestCase("T25 统一圆饼比例：并集分母、空数据与单类满圆", delegate
+            {
+                PipeComparisonStatistics empty = PipeNumberComparisonStatistics.Build(
+                    new PipeNumberComparisonResult());
+                AssertEqual(0, empty.UnionCount, "空数据并集数");
+                AssertNear(0.0, empty.BothShare, "空数据匹配比例");
+                AssertNear(0.0, empty.TableOnlyShare, "空数据模型待补比例");
+                AssertNear(0.0, empty.ModelOnlyShare, "空数据模型多出比例");
+                AssertEqual("0.0%", empty.BothShareText, "空数据圆饼文字");
+
+                // 仅全部匹配：三类计数来自同一并集，单一绿色类别占满整圆。
+                var bothOnly = new PipeNumberComparisonResult
+                {
+                    BothCount = 3,
+                    TableUniqueNumberCount = 3,
+                    ModelUniqueNumberCount = 3
+                };
+                PipeComparisonStatistics both = PipeNumberComparisonStatistics.Build(bothOnly);
+                AssertEqual(3, both.UnionCount, "全匹配并集数");
+                AssertNear(1.0, both.BothShare, "全匹配占满圆");
+                AssertNear(0.0, both.TableOnlyShare + both.ModelOnlyShare, "无其他类别");
+                AssertEqual("100.0%", both.BothShareText, "全匹配占满圆文字");
+                AssertEqual("0.0%", both.TableOnlyShareText, "全匹配无待补文字");
+                AssertEqual("0.0%", both.ModelOnlyShareText, "全匹配无多出文字");
+
+                // 仅模型待补：分母不是表格数以外的另一个比例尺，整圆仍是蓝色一类。
+                var tableOnly = new PipeNumberComparisonResult
+                {
+                    TableOnlyCount = 2,
+                    TableUniqueNumberCount = 2
+                };
+                PipeComparisonStatistics pending = PipeNumberComparisonStatistics.Build(tableOnly);
+                AssertEqual(2, pending.UnionCount, "仅模型待补并集数");
+                AssertNear(1.0, pending.TableOnlyShare, "蓝类占满圆");
+                AssertNear(0.0, pending.BothShare + pending.ModelOnlyShare, "无匹配或模型多出");
+
+                var modelOnly = new PipeNumberComparisonResult
+                {
+                    ModelOnlyCount = 4,
+                    ModelUniqueNumberCount = 4
+                };
+                PipeComparisonStatistics extra = PipeNumberComparisonStatistics.Build(modelOnly);
+                AssertEqual(4, extra.UnionCount, "仅模型多出并集数");
+                AssertNear(1.0, extra.ModelOnlyShare, "橙类占满圆");
+                AssertNear(0.0, extra.BothShare + extra.TableOnlyShare, "无匹配或模型待补");
+
+                // 42/74、25/74、7/74 独立四舍五入会显示 56.8%+33.8%+9.5%=100.1%；
+                // 同饼显示用整数余数分配为 56.7%+33.8%+9.5%=100.0%，且不改变原始份额。
+                var uneven = new PipeNumberComparisonResult
+                {
+                    BothCount = 42,
+                    TableOnlyCount = 25,
+                    ModelOnlyCount = 7,
+                    TableUniqueNumberCount = 67,
+                    ModelUniqueNumberCount = 49
+                };
+                PipeComparisonStatistics rounded = PipeNumberComparisonStatistics.Build(uneven);
+                AssertEqual(74, rounded.UnionCount, "非整除并集分母");
+                AssertEqual("56.7%", rounded.BothShareText, "非整除匹配百分比");
+                AssertEqual("33.8%", rounded.TableOnlyShareText, "非整除待补百分比");
+                AssertEqual("9.5%", rounded.ModelOnlyShareText, "非整除多出百分比");
             }));
 
             var pressure = new PipeSyncField("操作压力", "P", true, 1, "MPa(G)");
@@ -975,6 +1047,12 @@ namespace SteelSectionProbe.PipeNumbersCheck
         {
             if (!EqualityComparer<T>.Default.Equals(expected, actual))
                 throw new Exception(what + "：期望 [" + expected + "]，实际 [" + actual + "]");
+        }
+
+        private static void AssertNear(double expected, double actual, string what)
+        {
+            if (Math.Abs(expected - actual) > 1e-9)
+                throw new Exception(what + "：期望约 [" + expected + "]，实际 [" + actual + "]");
         }
 
         private sealed class TestCase

@@ -558,32 +558,33 @@
                             <Border Style="{StaticResource CardStyle}" Padding="14,12"
                                     Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBlock Text="进度与缺口" Style="{StaticResource SectionTitleStyle}"
+                                    <TextBlock Text="对照总览（统一比例）" Style="{StaticResource SectionTitleStyle}"
                                                Margin="0,0,0,4"/>
-                                    <TextBlock Text="以表格为基准看模型还差多少，同时核对模型多出的号。"
+                                    <TextBlock Text="匹配、模型待补、模型多出三类互不重复，圆饼统一按三者并集总数计算占比。"
                                                FontSize="11" Foreground="{StaticResource MutedBrush}"
                                                Margin="0,0,0,10"/>
-                                    <StackPanel x:Name="ProgressBarsPanel"/>
-                                    <TextBlock x:Name="StatsRateText" Margin="0,10,0,0"
+                                    <Grid Margin="0,2,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid x:Name="ProgressPieHost" Width="188" Height="188"
+                                              HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" Margin="28,0,0,0"
+                                                    VerticalAlignment="Center">
+                                            <TextBlock x:Name="PieUnionText"
+                                                       Text="并集口径：共 0 个唯一管线号"
+                                                       FontSize="13" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource InkBrush}"/>
+                                            <TextBlock Text="三类互不重复，同一比例尺，匹配只计一次。"
+                                                       FontSize="11" Margin="0,3,0,0"
+                                                       Foreground="{StaticResource MutedBrush}"/>
+                                            <StackPanel x:Name="PieLegendPanel" Margin="0,12,0,0"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock x:Name="StatsRateText" Margin="0,12,0,0"
                                                Foreground="{StaticResource MutedBrush}"
                                                FontSize="11" TextWrapping="Wrap"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                        <Border Width="10" Height="10" CornerRadius="2"
-                                                Background="{StaticResource MatchChartBrush}"
-                                                VerticalAlignment="Center"/>
-                                        <TextBlock Text="匹配" Margin="5,0,16,0" FontSize="11"
-                                                   Foreground="{StaticResource MutedBrush}"/>
-                                        <Border Width="10" Height="10" CornerRadius="2"
-                                                Background="{StaticResource TableOnlyChartBrush}"
-                                                VerticalAlignment="Center"/>
-                                        <TextBlock Text="表格有，模型无" Margin="5,0,16,0" FontSize="11"
-                                                   Foreground="{StaticResource MutedBrush}"/>
-                                        <Border Width="10" Height="10" CornerRadius="2"
-                                                Background="{StaticResource ModelOnlyChartBrush}"
-                                                VerticalAlignment="Center"/>
-                                        <TextBlock Text="模型有，表格无" Margin="5,0,0,0" FontSize="11"
-                                                   Foreground="{StaticResource MutedBrush}"/>
-                                    </StackPanel>
                                 </StackPanel>
                             </Border>
 
@@ -692,7 +693,7 @@
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
-                    <TextBlock x:Name="StatsEmptyText" Text="载入管线表后显示进度统计。"
+                    <TextBlock x:Name="StatsEmptyText" Text="载入管线表后显示对照总览。"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False"/>
                 </Grid>

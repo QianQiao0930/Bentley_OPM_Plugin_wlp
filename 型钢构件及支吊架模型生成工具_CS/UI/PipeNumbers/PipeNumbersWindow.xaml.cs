@@ -33,6 +33,7 @@ namespace SteelSectionProbe.PipeNumbers
         private bool loaded;
         private bool refreshing;
         private DataGrid copyMenuGrid;
+        private PipeComparisonPie comparisonPie;
 
         internal PipeNumbersWindow()
         {
@@ -600,7 +601,7 @@ namespace SteelSectionProbe.PipeNumbers
                 else if (!string.IsNullOrEmpty(scanError))
                     StatsEmptyText.Text = "模型读取失败，无法生成统计。";
                 else
-                    StatsEmptyText.Text = "载入管线表后显示进度统计。";
+                    StatsEmptyText.Text = "载入管线表后显示对照总览。";
                 return;
             }
 
@@ -612,7 +613,7 @@ namespace SteelSectionProbe.PipeNumbers
             StatsModelOnlyCountText.Text = stats.ModelOnlyCount.ToString(CultureInfo.InvariantCulture);
             MetricsGrid.ItemsSource = stats.Metrics;
             SeriesGrid.ItemsSource = stats.Series;
-            BuildProgressBars(stats);
+            BuildComparisonPie(stats);
             BuildSeriesGapChart(stats);
             StatsRateText.Text = "匹配率（匹配/表格）" + FormatPercent(stats.MatchRate)
                 + " · 模型匹配率（匹配/模型）" + FormatPercent(stats.ModelMatchRate)
@@ -621,91 +622,90 @@ namespace SteelSectionProbe.PipeNumbers
             StatsEmptyText.Visibility = Visibility.Collapsed;
         }
 
-        private void BuildProgressBars(PipeComparisonStatistics stats)
+        private void BuildComparisonPie(PipeComparisonStatistics stats)
         {
-            ProgressBarsPanel.Children.Clear();
             Brush matchBrush = FindResource("MatchChartBrush") as Brush;
             Brush tableOnlyBrush = FindResource("TableOnlyChartBrush") as Brush;
             Brush modelOnlyBrush = FindResource("ModelOnlyChartBrush") as Brush;
             Brush trackBrush = FindResource("TrackChartBrush") as Brush;
-            ProgressBarsPanel.Children.Add(CreateProgressBar(
-                "表格进度（" + stats.TableCount.ToString(CultureInfo.InvariantCulture) + "）",
-                stats.BothCount, stats.TableOnlyCount, "待补", matchBrush, tableOnlyBrush, trackBrush));
-            ProgressBarsPanel.Children.Add(CreateProgressBar(
-                "模型构成（" + stats.ModelCount.ToString(CultureInfo.InvariantCulture) + "）",
-                stats.BothCount, stats.ModelOnlyCount, "多出", matchBrush, modelOnlyBrush, trackBrush));
+            if (comparisonPie == null)
+            {
+                comparisonPie = new PipeComparisonPie
+                {
+                    Width = 188,
+                    Height = 188,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    UseLayoutRounding = true,
+                    SnapsToDevicePixels = true
+                };
+                ProgressPieHost.Children.Add(comparisonPie);
+            }
+            comparisonPie.Update(stats, matchBrush, tableOnlyBrush, modelOnlyBrush,
+                trackBrush, Brushes.White);
+
+            PieUnionText.Text = "并集口径：共 "
+                + stats.UnionCount.ToString(CultureInfo.InvariantCulture) + " 个唯一管线号";
+            PieLegendPanel.Children.Clear();
+            AddPieLegendItem("已匹配", "表格和模型都有", stats.BothCount,
+                stats.BothShareText, matchBrush);
+            AddPieLegendItem("模型待补", "表格有，模型没有", stats.TableOnlyCount,
+                stats.TableOnlyShareText, tableOnlyBrush);
+            AddPieLegendItem("模型多出", "模型有，表格没有", stats.ModelOnlyCount,
+                stats.ModelOnlyShareText, modelOnlyBrush);
         }
 
-        private StackPanel CreateProgressBar(string title, int matched, int other,
-            string otherLabel, Brush matchBrush, Brush otherBrush, Brush trackBrush)
+        private void AddPieLegendItem(string label, string hint, int count, string percentText, Brush brush)
         {
-            var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+            var item = new StackPanel { Margin = new Thickness(0, 0, 0, 11) };
             var header = new Grid();
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
             header.ColumnDefinitions.Add(new ColumnDefinition
             {
                 Width = new GridLength(1, GridUnitType.Star)
             });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var titleText = new TextBlock
+            var marker = new Border
             {
-                Text = title,
+                Width = 10,
+                Height = 10,
+                CornerRadius = new CornerRadius(2),
+                Background = brush,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var labelText = new TextBlock
+            {
+                Text = label,
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("InkBrush")
+                Foreground = (Brush)FindResource("InkBrush"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(7, 0, 12, 0)
             };
-            var countText = new TextBlock
+            var valueText = new TextBlock
             {
-                Text = "匹配 " + matched.ToString(CultureInfo.InvariantCulture)
-                    + " · " + otherLabel + " " + other.ToString(CultureInfo.InvariantCulture),
-                FontSize = 11,
-                Foreground = (Brush)FindResource("MutedBrush"),
+                Text = count.ToString(CultureInfo.InvariantCulture) + " 条 · "
+                    + percentText,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = (Brush)FindResource("InkBrush"),
+                VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Right
             };
-            Grid.SetColumn(countText, 1);
-            header.Children.Add(titleText);
-            header.Children.Add(countText);
-            panel.Children.Add(header);
-
-            var bar = new Grid
+            Grid.SetColumn(labelText, 1);
+            Grid.SetColumn(valueText, 2);
+            header.Children.Add(marker);
+            header.Children.Add(labelText);
+            header.Children.Add(valueText);
+            item.Children.Add(header);
+            item.Children.Add(new TextBlock
             {
-                Height = 18,
-                Margin = new Thickness(0, 5, 0, 0),
-                Background = trackBrush
-            };
-            if (matched + other > 0)
-            {
-                if (matched > 0 && other > 0)
-                {
-                    bar.ColumnDefinitions.Add(new ColumnDefinition
-                    {
-                        Width = new GridLength(matched, GridUnitType.Star)
-                    });
-                    bar.ColumnDefinitions.Add(new ColumnDefinition
-                    {
-                        Width = new GridLength(other, GridUnitType.Star)
-                    });
-                    var matchedBorder = new Border
-                    {
-                        Background = matchBrush,
-                        Margin = new Thickness(0, 0, 1, 0)
-                    };
-                    Grid.SetColumn(matchedBorder, 0);
-                    var otherBorder = new Border { Background = otherBrush };
-                    Grid.SetColumn(otherBorder, 1);
-                    bar.Children.Add(matchedBorder);
-                    bar.Children.Add(otherBorder);
-                }
-                else if (matched > 0)
-                {
-                    bar.Children.Add(new Border { Background = matchBrush });
-                }
-                else
-                {
-                    bar.Children.Add(new Border { Background = otherBrush });
-                }
-            }
-            panel.Children.Add(bar);
-            return panel;
+                Text = hint,
+                FontSize = 11,
+                Foreground = (Brush)FindResource("MutedBrush"),
+                Margin = new Thickness(19, 2, 0, 0)
+            });
+            PieLegendPanel.Children.Add(item);
         }
 
         private void BuildSeriesGapChart(PipeComparisonStatistics stats)

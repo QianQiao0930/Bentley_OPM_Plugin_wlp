@@ -32,6 +32,13 @@ namespace SteelSectionProbe.PipeNumbers
                     ? comparison.BothCount * 100.0 / comparison.ModelUniqueNumberCount
                     : 0.0
             };
+            // 圆饼三类互不重复：已匹配只计一次，模型待补/模型多出各占一类。
+            // 全部分类共用同一个并集分母，不能分别用表格数或模型数作分母。
+            stats.UnionCount = stats.BothCount + stats.TableOnlyCount + stats.ModelOnlyCount;
+            stats.BothShare = Share(stats.BothCount, stats.UnionCount);
+            stats.TableOnlyShare = Share(stats.TableOnlyCount, stats.UnionCount);
+            stats.ModelOnlyShare = Share(stats.ModelOnlyCount, stats.UnionCount);
+            SetShareTexts(stats);
 
             AddMetrics(stats, comparison);
 
@@ -187,6 +194,51 @@ namespace SteelSectionProbe.PipeNumbers
         private static string Percent(double value)
         {
             return value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
+        }
+
+        private static double Share(int count, int total)
+        {
+            return total > 0 ? count / (double)total : 0.0;
+        }
+
+        private static void SetShareTexts(PipeComparisonStatistics stats)
+        {
+            if (stats.UnionCount <= 0)
+            {
+                stats.BothShareText = stats.TableOnlyShareText = stats.ModelOnlyShareText = "0.0%";
+                return;
+            }
+
+            int[] counts = { stats.BothCount, stats.TableOnlyCount, stats.ModelOnlyCount };
+            int[] tenths = new int[counts.Length];
+            long[] remainders = new long[counts.Length];
+            int allocated = 0;
+            for (int index = 0; index < counts.Length; index++)
+            {
+                long scaled = counts[index] * 1000L;
+                tenths[index] = (int)(scaled / stats.UnionCount);
+                remainders[index] = scaled % stats.UnionCount;
+                allocated += tenths[index];
+            }
+            // 独立四舍五入可能显示 56.8% + 33.8% + 9.5% = 100.1%。
+            // 把舍入余下的十分位依次分给小数部分最大的类别，使同饼占比文字精确合计 100.0%。
+            for (int left = 1000 - allocated; left > 0; left--)
+            {
+                int best = 0;
+                for (int index = 1; index < remainders.Length; index++)
+                    if (remainders[index] > remainders[best]) best = index;
+                tenths[best]++;
+                remainders[best] = -1;
+            }
+            stats.BothShareText = TenthsPercent(tenths[0]);
+            stats.TableOnlyShareText = TenthsPercent(tenths[1]);
+            stats.ModelOnlyShareText = TenthsPercent(tenths[2]);
+        }
+
+        private static string TenthsPercent(int tenths)
+        {
+            return (tenths / 10).ToString(CultureInfo.InvariantCulture) + "."
+                + (tenths % 10).ToString(CultureInfo.InvariantCulture) + "%";
         }
 
         private static int CompareSeries(PipeComparisonSeriesStat left,
